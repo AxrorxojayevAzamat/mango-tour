@@ -19,3 +19,22 @@ export interface LeadEnv {
 }
 
 export type Fetch = typeof fetch;
+
+/** Telegram delivery (leads, payment notifications). */
+export interface TelegramEnv {
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+  TELEGRAM_API_BASE?: string;
+}
+
+/** Payme cash desk. Values live ONLY in Cloudflare Pages → Variables and Secrets. */
+export interface PaymeEnv {
+  /** Cash desk (web kassa) id — used to build checkout links. */
+  PAYME_MERCHANT_ID?: string;
+  /** Cash desk key (secret). In the sandbox: TEST_KEY; in production: the live key. */
+  PAYME_KEY?: string;
+  /** Basic Auth login; default "Paycom". */
+  PAYME_LOGIN?: string;
+  /** Comma-separated IPs allowed to call /api/payme; empty = no IP check. */
+  PAYME_ALLOWED_IPS?: string;
+}

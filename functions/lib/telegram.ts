@@ -5,7 +5,7 @@ import type { Fetch } from './env';
 
 export const TELEGRAM_API_BASE = 'https://api.telegram.org';
 
-const escapeHtml = (text: string): string =>
+export const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Human name of the chosen destination, in Uzbek (the team's working language). */

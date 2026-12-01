@@ -16,7 +16,9 @@
     "env": "node --env-file-if-exists=.env scripts/env.mjs",
     "pretest": "npm run env && npm run images",
     "test:functions": "tsc -p functions/tsconfig.json && vitest run --config functions/vitest.config.mts",
-    "dev:functions": "wrangler pages dev dist/mango-tour/browser --kv LEAD_RATE_LIMIT --port 8788"
+    "dev:functions": "wrangler pages dev dist/mango-tour/browser --kv LEAD_RATE_LIMIT --d1 DB=802627d2-7e39-4cef-8d85-8d83e211793b --persist-to .wrangler/state --port 8788",
+    "db:migrate": "node scripts/d1-migrate.mjs",
+    "db:migrate:local": "node scripts/d1-migrate.mjs --local"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -41,6 +43,7 @@
     "@types/node": "^22.12.0",
     "axe-core": "^4.14.1",
     "jsdom": "^30.0.0",
+    "miniflare": "5.20261116.0-beta",
     "png-to-ico": "^3.0.2",
     "prettier": "^3.8.1",
     "sharp": "^0.35.5",

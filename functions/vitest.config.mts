@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     include: ['functions/**/*.test.ts', 'scripts/**/*.test.mjs'],
     environment: 'node',
+    // Miniflare (real D1) starts workerd once per test file.
+    hookTimeout: 30_000,
   },
 });
