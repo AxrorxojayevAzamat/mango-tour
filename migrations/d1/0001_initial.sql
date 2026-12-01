@@ -32,7 +32,8 @@ CREATE TABLE orders (
 CREATE INDEX orders_status_created ON orders (status, created_at);
 
 CREATE TABLE payme_transactions (
-  id           TEXT PRIMARY KEY,                      -- Payme transaction id
+  id           INTEGER PRIMARY KEY,                   -- our transaction number ("transaction")
+  payme_id     TEXT NOT NULL UNIQUE,                  -- Payme transaction id (params.id)
   order_id     INTEGER NOT NULL REFERENCES orders (id),
   amount_tiyin INTEGER NOT NULL CHECK (amount_tiyin > 0),
   state        INTEGER NOT NULL CHECK (state IN (1, 2, -1, -2)),
