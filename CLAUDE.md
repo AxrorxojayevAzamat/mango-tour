@@ -51,6 +51,8 @@ hand-drawn vector mark `src/assets/brand/mango-mark.svg`: `public/brand/logo*.we
 ```
 docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklist)
 functions/             Cloudflare Pages Functions: api/lead.ts (route) + lib/ (logic, *.test.ts)
+                       lib/orders (provider-agnostic orders + payment lock), test/d1.ts (Miniflare D1)
+migrations/d1/         D1 schema, NNNN_name.sql; each file records itself in `_migrations`
 public/                static files copied as-is (_redirects, _headers, icons, brand/, images/)
 scripts/               node build helpers (brand, postbuild, images, seo)
 src/
@@ -104,6 +106,8 @@ npm run dev:functions  # serve dist/ with /api/lead locally via wrangler (after 
 npm run test:watch     # tests in watch mode
 npm run brand          # regenerate logo/favicon/OG assets
 npm run images         # build responsive WebP ladders from src/assets/images
+npm run db:migrate     # apply pending migrations/d1/*.sql to the PRODUCTION D1 (needs CLOUDFLARE_API_TOKEN)
+npm run db:migrate:local  # same for the local D1 used by dev:functions (.wrangler/state)
 ```
 
 Every stage must end with a clean `npm run build` and `npm test`, then a meaningful commit.
