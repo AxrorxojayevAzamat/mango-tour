@@ -34,9 +34,9 @@ describe('resolvePublicEnv', () => {
   });
 
   it('strips a trailing slash and rejects non-https origins', () => {
-    expect(resolvePublicEnv({ SITE_URL: 'https://mangotour.uz/' }).siteUrl).toBe(
-      'https://mangotour.uz',
+    expect(resolvePublicEnv({ SITE_URL: 'https://mango-tour.uz/' }).siteUrl).toBe(
+      'https://mango-tour.uz',
     );
-    expect(() => resolvePublicEnv({ SITE_URL: 'http://mangotour.uz' })).toThrow();
+    expect(() => resolvePublicEnv({ SITE_URL: 'http://mango-tour.uz' })).toThrow();
   });
 });
