@@ -90,16 +90,60 @@ Kalitlarni faqat Pages paneliga o‘zingiz kiritasiz — repoga yoki `.env.examp
 
 ## 3. Test hisob yaratish
 
-**3-bosqichdan keyin** (skript tayyor bo‘lganda):
+### 3.1. `npm run invoice:create` (asosiy yo‘l)
 
 ```bash
 npm run invoice:create -- --amount 1000 --name "Test" --description "Sandbox"
 ```
 
-U production D1 ga yozadi va kod, summa (1 000 so‘m = 100 000 tiyin) hamda test checkout
-havolasini chiqaradi. `--local` — lokal D1 ga.
+Skript hisobni **production D1** ga yozadi. Buning uchun Telegram'dagi `/invoice` ishlatadigan
+funksiyaning (`createOrder`) o‘zi ishlatiladi: limitlar, kod generatsiyasi va parametrli SQL bir
+xil. Natija:
 
-**Hozircha** (skript yo‘q paytda) — Cloudflare → D1 → `mango-tour` → Console, bitta qator:
+```
+Hisob yaratildi (PRODUCTION D1)
+  Kod:           6YNBVZJH
+  Summa:         1 000 so‘m (100000 tiyin)
+  Mijoz:         Test
+  Izoh:          Sandbox
+  Amal qiladi:   05.12.2026, 15:18 gacha (Toshkent)
+  To‘lov sahifasi: https://mango-tour.pages.dev/uz/pay/6YNBVZJH
+  Payme checkout (TEST, sandbox): https://test.paycom.uz/bT01ODdm…
+```
+
+Sandbox'da **order_id** = chiqqan kod (yuqoridagi misolda `6YNBVZJH`), **summa** = tiyindagi
+qiymat (`100000`). Kod har safar tasodifiy; 5-bo‘limdagi `SANDBOX2` o‘rniga shu kodni yozing.
+
+| Parametr | |
+|---|---|
+| `--amount` | summa butun **so‘m**da: `1000`, `"4 500 000"`, `4.500.000` |
+| `--name` | mijoz ismi (majburiy) |
+| `--description` | izoh (ixtiyoriy) |
+| `--local` | production o‘rniga lokal D1 (`npm run dev:functions` bazasi; avval `npm run db:migrate:local`) |
+| `--lang` | to‘lov sahifasi va Payme tili: `uz` (standart), `ru`, `en` |
+
+**Kompyuteringizda kerak bo‘ladi** (faqat terminal sessiyasida yoki git'ga tushmaydigan `.env`
+faylida; repoga va `.env.example` ga haqiqiy qiymat yozilmaydi):
+
+1. **Cloudflare'ga kirish** — eng oddiy yo‘li: `npx wrangler login` (brauzer ochiladi).
+   Yoki API token: Cloudflare → My Profile → API Tokens → Create Custom Token →
+   Account · **D1** · **Edit**, so‘ng
+   `export CLOUDFLARE_API_TOKEN=…` va `export CLOUDFLARE_ACCOUNT_ID=…` (Account ID — dashboard'ning
+   o‘ng tomonida). Skript production D1'ga wrangler'ning *remote binding*i orqali ulanadi:
+   wrangler buning uchun vaqtinchalik proxy ishga tushiradi. Agar u token'da ruxsat yetishmasligini
+   aytsa, token'ga **Account · Workers Scripts · Edit** ni ham qo‘shing (`wrangler login` bilan bu
+   kerak emas).
+2. **Havolalar uchun** (ixtiyoriy, bo‘lmasa hisob baribir yaratiladi, faqat checkout havolasi
+   chiqmaydi): `PAYME_MERCHANT_ID` (kassa ID, sir emas) va
+   `PAYME_CHECKOUT_URL=https://test.paycom.uz`. Domen ulangandan keyin — `SITE_URL` ham.
+
+Xatolar: `Jadval yo‘q` → migratsiya qilinmagan; `Cloudflare'ga ulanib bo‘lmadi` → 1-band;
+`Summa juda kichik/katta` → `INVOICE_MIN_UZS` / `INVOICE_MAX_UZS` (standart 1 000 – 100 000 000
+so‘m; skript ularni shell/.env'dan o‘qiydi, Pages'dagi qiymatni emas).
+
+### 3.2. Zaxira yo‘l: D1 konsoli
+
+Kompyuterda Node bo‘lmasa — Cloudflare → D1 → `mango-tour` → Console, bitta qator:
 
 ```sql
 INSERT INTO orders (code, amount_tiyin, customer_name, description, status,
@@ -109,7 +153,7 @@ VALUES ('SANDBOX2', 100000, 'Test', 'Sandbox', 'pending', 0, 'sandbox',
 ```
 
 Sandbox'da: **order_id** = `SANDBOX2`, **summa** = `100000` (tiyin). Har bir yangi test hisobga
-boshqa kod bering (masalan `SANDBOX3`, faqat `A–Z` va `2–7`).
+boshqa kod bering (masalan `SANDBOX3`, faqat `A–Z` va `2–7`, aynan 8 belgi).
 
 ## 4. Holatlar va kutiladigan javoblar
 
@@ -242,7 +286,8 @@ uchun avval 1-ssenariy, keyin 2-ssenariy. Har ikkalasi avtomatik testda ham bor:
 2. Tekshiring: brauzerda `https://mango-tour.pages.dev/api/payme` ochilganda JSON chiqishi kerak
    (`-32300` — endpoint ishlayapti; GET bo‘lgani uchun xato normal). 404 sahifa chiqsa — kod
    production'ga deploy qilinmagan.
-3. 3-bo‘limdagi kabi test hisob yarating: `order_id` = `SANDBOX2`, summa = `100000` tiyin.
+3. 3-bo‘limdagi kabi test hisob yarating (`npm run invoice:create -- --amount 1000 --name "Test"`).
+   Quyidagi jadvallarda `SANDBOX2` — shu hisobning kodi; o‘rniga skript chiqargan kodni yozing.
 4. **https://test.paycom.uz** ga kiring → **Merchant ID** (kassa ID) va **TEST_KEY** ni kiriting.
 5. Test tranzaksiya parametrlarida: **Тип счёта: «Одноразовый»**, account maydoni `order_id`,
    summa **tiyinda** (`100000`).
