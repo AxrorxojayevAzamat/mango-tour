@@ -16,15 +16,44 @@ export const D1 = {
 /** Same directory `npm run dev:functions` persists to, so local data is shared. */
 export const LOCAL_PERSIST_DIR = '.wrangler/state';
 const CLI_CONFIG = '.wrangler/d1-cli.json';
+const PROXY_CONFIG = '.wrangler/d1-proxy.json';
 
-async function writeCliConfig() {
+async function writeCliConfig(path = CLI_CONFIG, { remote = false } = {}) {
   await mkdir('.wrangler', { recursive: true });
   const config = {
     name: 'mango-tour-d1-cli',
     compatibility_date: '2026-11-01',
-    d1_databases: [{ binding: D1.binding, database_name: D1.name, database_id: D1.id }],
+    d1_databases: [
+      {
+        binding: D1.binding,
+        database_name: D1.name,
+        database_id: D1.id,
+        ...(remote ? { remote: true } : {}),
+      },
+    ],
   };
-  await writeFile(CLI_CONFIG, JSON.stringify(config, null, 2));
+  await writeFile(path, JSON.stringify(config, null, 2));
+  return path;
+}
+
+/**
+ * A real `D1Database` binding for Node scripts, through wrangler's getPlatformProxy():
+ * - remote: the PRODUCTION database via a wrangler remote binding (needs CLOUDFLARE_API_TOKEN
+ *   and CLOUDFLARE_ACCOUNT_ID, or `wrangler login`);
+ * - local: the Miniflare database `npm run dev:functions` uses (.wrangler/state).
+ * Unlike `wrangler d1 execute`, statements keep their `?` parameters, so scripts can reuse the
+ * exact repository functions the Pages Functions use. Call `dispose()` when done.
+ */
+export async function openD1({ remote }) {
+  const { getPlatformProxy } = await import('wrangler');
+  const configPath = await writeCliConfig(PROXY_CONFIG, { remote });
+  const proxy = await getPlatformProxy({
+    configPath,
+    envFiles: [], // no .env values in the proxy: this is only a database connection
+    persist: remote ? false : { path: `${LOCAL_PERSIST_DIR}/v3` },
+    remoteBindings: remote,
+  });
+  return { db: proxy.env[D1.binding], dispose: () => proxy.dispose() };
 }
 
 /**

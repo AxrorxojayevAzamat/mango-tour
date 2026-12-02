@@ -37,4 +37,6 @@ export interface PaymeEnv {
   PAYME_LOGIN?: string;
   /** Comma-separated IPs allowed to call /api/payme; empty = no IP check. */
   PAYME_ALLOWED_IPS?: string;
+  /** Checkout origin: https://test.paycom.uz (sandbox) or https://checkout.paycom.uz. */
+  PAYME_CHECKOUT_URL?: string;
 }

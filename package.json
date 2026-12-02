@@ -15,10 +15,11 @@
     "prestart": "npm run env && npm run images",
     "env": "node --env-file-if-exists=.env scripts/env.mjs",
     "pretest": "npm run env && npm run images",
-    "test:functions": "tsc -p functions/tsconfig.json && vitest run --config functions/vitest.config.mts",
+    "test:functions": "tsc -p functions/tsconfig.json && tsc -p scripts/tsconfig.json && vitest run --config functions/vitest.config.mts",
     "dev:functions": "wrangler pages dev dist/mango-tour/browser --kv LEAD_RATE_LIMIT --d1 DB=802627d2-7e39-4cef-8d85-8d83e211793b --persist-to .wrangler/state --port 8788",
     "db:migrate": "node scripts/d1-migrate.mjs",
-    "db:migrate:local": "node scripts/d1-migrate.mjs --local"
+    "db:migrate:local": "node scripts/d1-migrate.mjs --local",
+    "invoice:create": "node --env-file-if-exists=.env --import tsx scripts/invoice-create.mts"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -47,6 +48,7 @@
     "png-to-ico": "^3.0.2",
     "prettier": "^3.8.1",
     "sharp": "^0.35.5",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0",
     "wrangler": "^4.163.0"
