@@ -59,7 +59,8 @@ namespace `mango-tour-rate-limit` (pastda 4.3-bo‘lim).
 > **Deployments → oxirgi production deploy → ⋯ → Retry deployment**. `TURNSTILE_SITE_KEY` va
 > `SITE_URL` build paytida saytga yoziladi, secret'lar esa yangi deploy'dan boshlab amal qiladi.
 
-To‘lov (Payme) o‘zgaruvchilari va D1 binding — `docs/PAYME-TESTING.md`, 2-bo‘lim.
+To‘lov (Payme) o‘zgaruvchilari va D1 binding — `docs/PAYME-TESTING.md`, 2-bo‘lim; menejerlar
+boti (`TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`, `INVOICE_*`) — `docs/TELEGRAM-BOT.md`, 2.2.
 
 Hech qachon `TELEGRAM_BOT_TOKEN` yoki `TURNSTILE_SECRET_KEY` ni kodga, `.env.example` ga yoki chatga
 yozmang. Token oshkor bo‘lsa — BotFather'da `/revoke` qiling va yangisini kiriting.
@@ -76,6 +77,9 @@ yozmang. Token oshkor bo‘lsa — BotFather'da `/revoke` qiling va yangisini ki
    - **Shaxsiy chat**: botga `/start` yozing.
 3. Chat ID: brauzerda `https://api.telegram.org/bot<TOKEN>/getUpdates` ni oching va javobdan
    `"chat":{"id": …}` ni toping. Guruh/kanal ID si odatda `-100` bilan boshlanadi.
+   Bot webhook'i o‘rnatilgan bo‘lsa, `getUpdates` ishlamaydi — `docs/TELEGRAM-BOT.md`, 2.3.
+4. Shu bot shu guruhda menejerlarga hisob yaratish buyruqlarini ham beradi (`/invoice` …):
+   sozlash — `docs/TELEGRAM-BOT.md`.
 
 ### 4.2. Cloudflare Turnstile
 
@@ -149,7 +153,7 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
    jarayondagi tranzaksiyalar yangi manzil orqali davom etadi. Almashtirgandan keyin
    **Real-time logs** da birinchi `payme …` qatori kelishini kuzating
    (`docs/PAYME-TESTING.md`, 6-bo‘lim). `PAYME_CHECKOUT_URL` o‘zgarmaydi.
-6. **Telegram webhook** (`/invoice` buyrug‘i qo‘shilgandan keyin): webhook'ni yangi manzilga
+6. **Telegram webhook** (menejerlar boti, `docs/TELEGRAM-BOT.md`): webhook'ni yangi manzilga
    qayta ro‘yxatdan o‘tkazing — `npm run telegram:webhook` (URL `SITE_URL` dan olinadi:
    `https://mango-tour.uz/api/telegram`). Tekshirish: guruhda `/help` javob beradi. Bu qilinmasa,
    Telegram buyruqlarni eski `pages.dev` manziliga yuborishda davom etadi.
