@@ -52,7 +52,8 @@ hand-drawn vector mark `src/assets/brand/mango-mark.svg`: `public/brand/logo*.we
 docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklist)
 functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts (routes) + lib/ (logic, *.test.ts)
                        lib/payme (Merchant API: auth, errors, 6 methods, D1 transactions), see docs/PAYME-TESTING.md
-                       lib/orders (provider-agnostic orders + payment lock), test/d1.ts (Miniflare D1)
+                       lib/orders (provider-agnostic orders + payment lock),
+                       test/ (d1.ts: Miniflare D1, payme.ts: Payme request harness)
 migrations/d1/         D1 schema, NNNN_name.sql; each file records itself in `_migrations`
 public/                static files copied as-is (_redirects, _headers, icons, brand/, images/)
 scripts/               node build helpers (brand, postbuild, images, seo)

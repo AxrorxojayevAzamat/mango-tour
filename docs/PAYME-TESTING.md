@@ -2,21 +2,68 @@
 
 Bu hujjat Payme Business Merchant API (`POST /api/payme`) ni Payme sandbox'ida
 (**https://test.paycom.uz**) sinash tartibini va har bir holatda kutiladigan javobni beradi.
-Kod: `functions/api/payme.ts` → `functions/lib/payme/*`. Avtomatik testlar xuddi shu holatlarni
-haqiqiy D1 (Miniflare) ustida tekshiradi: `functions/lib/payme/handle-payme.test.ts`.
+Manba: Payme hujjati «Песочница» — https://developer.help.paycom.uz/pesochnitsa.
+
+Kod: `functions/api/payme.ts` → `functions/lib/payme/*`. Avtomatik testlar haqiqiy D1 (Miniflare)
+ustida ishlaydi:
+
+- `functions/lib/payme/sandbox-scenarios.test.ts` — sandbox'ning **ikki ssenariysi** aynan 5-bo‘limdagi
+  qadamlar tartibida (har bir Create/Perform/Cancel ikki marta yuboriladi, sandbox kabi);
+- `functions/lib/payme/handle-payme.test.ts` — har bir metod, har bir xato, timeout, poyga holatlari.
 
 ## 1. Kelishilgan qiymatlar (o‘zgartirilmaydi)
 
 | | |
 |---|---|
-| Endpoint URL (kassa sozlamasi) | `https://mango-tour.pages.dev/api/payme` |
+| Endpoint URL (kassa sozlamasi) | `https://mango-tour.pages.dev/api/payme` (domen ulangach — `https://mango-tour.uz/api/payme`, `docs/DEPLOY.md` 5.3) |
 | Account | `{"order_id": "<kod>"}` |
 | Kod formati | aynan 8 belgi, RFC 4648 base32, katta harf: `^[A-Z2-7]{8}$` |
 | Kiruvchi `order_id` | trim + katta harfga o‘tkaziladi, keyin tekshiriladi; mos kelmasa → -31050 |
 | Maydon nomi | uz «Hisob raqami», ru «Номер счёта», en «Invoice number» |
 | Summa | har doim **tiyin**da (1 so‘m = 100 tiyin) |
-| Hisob turi | **Одноразовый** (bir martalik) |
+| Hisob turi | **Одноразовый** (bir martalik) — 1.1-ga qarang |
 
+### 1.1. Hisob turi: bir martalik («Одноразовый»)
+
+Payme ikki xil hisob turini ajratadi:
+
+- **накопительный** (to‘ldiriladigan) — pul cheksiz marta tushishi mumkin (masalan, mobil operator
+  hisobi);
+- **одноразовый** (bir martalik) — pul faqat **bir marta** tushadi (masalan, internet-do‘kondagi
+  buyurtma).
+
+Bizning hisoblarimiz (`order_id`) — **bir martalik**: har bir kod faqat bir marta to‘lanadi.
+To‘langandan keyin u `-31051`, qaytarilgandan (bekor qilingandan) keyin `-31052` qaytaradi; bitta
+hisobga bir vaqtda faqat bitta faol tranzaksiya bo‘lishi mumkin (boshqasi — `-31008`).
+Shuning uchun **sandbox'da test tranzaksiya yaratayotganda har doim «Тип счёта: Одноразовый»
+tanlang**. «Накопительный» tanlansa, sandbox boshqa xatti-harakatni kutadi va bizning to‘g‘ri
+javoblarimizni (masalan `-31008`) xato deb hisoblashi mumkin.
+
+### 1.2. Kalitlar: `key` va `TEST_KEY`
+
+Veb-kassa yaratilganda Payme ikkita kalit beradi:
+
+| Kalit | Qayerda ishlatiladi |
+|---|---|
+| **TEST_KEY** | sandbox (test.paycom.uz) endpoint'ga so‘rovlarni shu kalit bilan yuboradi |
+| **key** | haqiqiy (production) to‘lovlar |
+
+Bizda ikkalasi ham bitta o‘zgaruvchida — **`PAYME_KEY`**: sandbox paytida unga TEST_KEY
+qiymatini, sinovlardan keyin haqiqiy key'ni yozasiz. Kod ikkala holatda ham **bir xil** ishlaydi
+(login `Paycom`, parol = `PAYME_KEY`); kalitni almashtirish uchun faqat qiymatni o‘zgartirib,
+qayta deploy qilish kifoya.
+
+### 1.3. Checkout manzili (`PAYME_CHECKOUT_URL`)
+
+| Muhit | Manzil |
+|---|---|
+| Sandbox | `https://test.paycom.uz` |
+| Production | `https://checkout.paycom.uz` |
+
+Manzil kodda qattiq yozilmaydi — faqat `PAYME_CHECKOUT_URL` env'idan olinadi (mijozni Payme
+to‘lov sahifasiga yuborish 5-bosqichda, to‘lov sahifasi bilan birga qo‘shiladi; 3-bosqichdagi
+`invoice:create` ham test havolani shu manzildan quradi). `checkout.test.paycom.uz` degan manzil
+**ishlatilmaydi** — u noto‘g‘ri. Merchant API (`/api/payme`) bu o‘zgaruvchiga bog‘liq emas.
 ## 2. Tayyorgarlik (Cloudflare Pages → mango-tour → Settings)
 
 Kalitlarni faqat Pages paneliga o‘zingiz kiritasiz — repoga yoki `.env.example`ga yozilmaydi.
@@ -29,7 +76,8 @@ Kalitlarni faqat Pages paneliga o‘zingiz kiritasiz — repoga yoki `.env.examp
    | Nomi | Turi | Qiymat |
    |---|---|---|
    | `PAYME_MERCHANT_ID` | Text | kassa ID (кабинет → разработчикам) |
-   | `PAYME_KEY` | **Secret** | sandbox paytida **TEST_KEY**, sinovdan keyin — haqiqiy **key** |
+   | `PAYME_KEY` | **Secret** | sandbox paytida **TEST_KEY**, sinovdan keyin — haqiqiy **key** (1.2) |
+   | `PAYME_CHECKOUT_URL` | Text | sandbox: `https://test.paycom.uz`, production: `https://checkout.paycom.uz` (1.3; 5-bosqichdan keyin kerak) |
    | `PAYME_LOGIN` | Text | ixtiyoriy; bo‘sh = `Paycom` |
    | `PAYME_ALLOWED_IPS` | Text | ixtiyoriy; bo‘sh = IP tekshirilmaydi. Production uchun tavsiya: `185.234.113.1,185.234.113.2,…,185.234.113.15` (Payme hujjatidagi 15 ta manzil) |
    | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Secret | to‘lov xabarlari guruhga borishi uchun (bo‘lmasa to‘lov baribir o‘tadi, log'da `payme notify_skipped`) |
@@ -176,15 +224,76 @@ kirmaydi.
 | noma’lum metod (masalan `ChangePassword`) | `-32601`, `data: "<metod nomi>"` |
 | D1 yo‘q yoki ma’lumotlar bazasi xatosi | `-32400` (tafsilot javobga chiqmaydi) |
 
-## 5. Sandbox ssenariylari ketma-ketligi
+## 5. Sandbox ssenariylari — bosqichma-bosqich
 
-1. **1-ssenariy** (yaratish va bekor qilish): yangi test hisob → «Неверная авторизация» →
-   «Неверная сумма» → «Несуществующий счёт» → CheckPerform → Create (2 marta) → CheckTransaction →
-   yangi id bilan Create (`-31008`) → CancelTransaction (holat 1) → CheckTransaction.
-2. **2-ssenariy** (yaratish, tasdiqlash, bekor qilish): xuddi shu hisob yana to‘lanishi mumkin
-   (1-ssenariyda bekor qilingan), yoki yangi test hisob → CheckPerform → Create → Perform (2 marta)
-   → CheckTransaction → CancelTransaction (holat 2 → -2) → CheckTransaction.
-   Shundan keyin hisob «bekor qilingan» — keyingi sinov uchun yangi hisob yarating.
+Payme sinovni **ikki ssenariy** bo‘yicha o‘tkazadi; xavfsizlik tekshiruvi 1-ssenariyda, shuning
+uchun avval 1-ssenariy, keyin 2-ssenariy. Har ikkalasi avtomatik testda ham bor:
+`functions/lib/payme/sandbox-scenarios.test.ts`.
+
+> **Muhim:** sandbox `CreateTransaction`, `PerformTransaction` va `CancelTransaction` so‘rovlarini
+> **ikki martadan** yuboradi; ikkinchi javob birinchisi bilan aynan bir xil bo‘lishi shart. Bizda
+> shunday: takroriy so‘rov bazani o‘zgartirmaydi va birinchi javobni qaytaradi.
+
+### 5.0. Kirish
+
+1. 2-bo‘limdagi tayyorgarlik bajarilgan bo‘lsin: migratsiya, `PAYME_MERCHANT_ID`,
+   `PAYME_KEY` = **TEST_KEY**, qayta deploy, kabinetda Endpoint URL =
+   `https://mango-tour.pages.dev/api/payme`.
+2. Tekshiring: brauzerda `https://mango-tour.pages.dev/api/payme` ochilganda JSON chiqishi kerak
+   (`-32300` — endpoint ishlayapti; GET bo‘lgani uchun xato normal). 404 sahifa chiqsa — kod
+   production'ga deploy qilinmagan.
+3. 3-bo‘limdagi kabi test hisob yarating: `order_id` = `SANDBOX2`, summa = `100000` tiyin.
+4. **https://test.paycom.uz** ga kiring → **Merchant ID** (kassa ID) va **TEST_KEY** ni kiriting.
+5. Test tranzaksiya parametrlarida: **Тип счёта: «Одноразовый»**, account maydoni `order_id`,
+   summa **tiyinda** (`100000`).
+
+### 5.1. 1-ssenariy: tasdiqlanmagan tranzaksiyani yaratish va bekor qilish
+
+| # | Sandbox'da nima qilinadi | Kutiladigan javob | Bazada nima bo‘ladi |
+|---|---|---|---|
+| 1 | «Неверные данные» → **«Неверная авторизация»** → testni ishga tushiring | barcha metodlarga `-32504` «Недостаточно привилегий…» | hech narsa; log: `payme auth_failed` |
+| 2 | «Неверные данные» → **«Неверная сумма»**: haqiqiy `order_id` = `SANDBOX2`, **noto‘g‘ri** summa (masalan `200000`) | `CheckPerformTransaction` va `CreateTransaction` → `-31001` «Неверная сумма» | hech narsa |
+| 3 | «Неверные данные» → **«Несуществующий счёт»**: to‘g‘ri summa `100000`, **mavjud bo‘lmagan** `order_id` (masalan `ZZZZZZZZ`) | ikkala metod → `-31050`, `data: "order_id"`, «Номер счёта не найден» | hech narsa |
+| 4 | «Платежные запросы» → **CheckPerformTransaction**: account `order_id` = `SANDBOX2`, summa `100000` | `{"allow": true}` | hech narsa |
+| 5 | «Платежные запросы» → **CreateTransaction**: tur «Одноразовый», holat «Ожидает оплаты» | `{"create_time", "transaction", "state": 1}`; takroriy so‘rovga — aynan shu javob | tranzaksiya `state 1`, hisob band qilinadi |
+| 5a | (sandbox o‘zi) **CheckTransaction** | `state: 1`, `perform_time: 0`, `cancel_time: 0`, `reason: null` | — |
+| 5b | (sandbox o‘zi) **yangi** id bilan `CreateTransaction`, hisob «В ожидании оплаты» | `-31008` «Невозможно выполнить операцию» | yangi tranzaksiya yozilmaydi |
+| 6 | «Платежные запросы» → **CancelTransaction**: tranzaksiya id, holat `1` | `{"transaction", "cancel_time", "state": -1}`; takroriy so‘rovga — aynan shu javob | tranzaksiya `-1`, hisob bo‘shaydi (yana `pending`) |
+| 6a | (sandbox o‘zi) **CheckTransaction** | `state: -1`, `reason: <sandbox yuborgan sabab>` | — |
+
+1-ssenariydan keyin Telegram guruhga hech qanday xabar bormaydi (pul tushmagan), `SANDBOX2` esa
+yana to‘lanishi mumkin.
+
+### 5.2. 2-ssenariy: yaratish, tasdiqlash va tasdiqlangandan keyin bekor qilish
+
+`SANDBOX2` 1-ssenariydan keyin yana «Ожидает оплаты» holatida — shu hisobni ishlatish mumkin
+(yoki 3-bo‘limdagi kabi yangi hisob, masalan `SANDBOX3`).
+
+| # | Sandbox'da nima qilinadi | Kutiladigan javob | Bazada / guruhda nima bo‘ladi |
+|---|---|---|---|
+| 1 | **CheckPerformTransaction** (account, summa tiyinda) | `{"allow": true}` | — |
+| 2 | **CreateTransaction**: tur «Одноразовый», holat «Ожидает оплаты» | `{"create_time", "transaction", "state": 1}`; takroriy — aynan shu | tranzaksiya `state 1`, hisob band |
+| 2a | (sandbox o‘zi) **CheckTransaction** | `state: 1` | — |
+| 2b | (sandbox o‘zi) yangi id bilan `CreateTransaction` | `-31008` | — |
+| 3 | **PerformTransaction**: tranzaksiya id, holat `1` | `{"transaction", "perform_time", "state": 2}`; takroriy — aynan shu | hisob **to‘langan**; guruhga **bitta** xabar: «✅ Hisob №SANDBOX2 to‘landi — 1 000 so‘m, Test, Payme orqali» |
+| 3a | (sandbox o‘zi) **CheckTransaction** | `state: 2`, `perform_time` = 3-qadamdagi | — |
+| 4 | **CancelTransaction**: tranzaksiya id | `{"transaction", "cancel_time", "state": -2}`; takroriy — aynan shu | hisob **bekor qilingan** (`paid_at`, `paid_via` saqlanadi); guruhga ogohlantirish «⚠️ Hisob №SANDBOX2: Payme to‘lovi bekor qilindi (pul qaytarildi) …» |
+| 4a | (sandbox o‘zi) **CheckTransaction** | `state: -2`, `reason: <sabab>`, `perform_time` va `cancel_time` to‘ldirilgan | — |
+
+> Payme hujjatida 4-qadam uchun ham «статус транзакции “1”» deb yozilgan — bu hujjatdagi xato
+> bo‘lsa kerak: Perform'dan keyin tranzaksiya holati **2**. Sandbox formasida qaysi raqam
+> ko‘rinishidan qat’i nazar, bizning endpoint holatni bazadan oladi va `-2` qaytaradi.
+
+2-ssenariydan keyin `SANDBOX2` **bekor qilingan** va boshqa to‘lanmaydi (bir martalik hisob:
+`CheckPerformTransaction` → `-31052`). Qayta sinash uchun yangi kod bilan yangi hisob yarating.
+
+### 5.3. Sandbox «xato» ko‘rsatsa
+
+1. Pages → Functions → **Real-time logs** (6-bo‘lim) — so‘rovning metodi, `order_id` va javob kodi.
+2. Eng ko‘p uchraydigan sabablar: `PAYME_KEY` da TEST_KEY emas, boshqa kalit (`-32504`); o‘zgaruvchi
+   saqlangandan keyin qayta deploy qilinmagan (`payme not_configured`); hisob turi «Накопительный»
+   tanlangan; summa so‘mda kiritilgan (tiyinda bo‘lishi kerak: 1 000 so‘m = `100000`); hisob
+   avvalgi sinovda to‘langan yoki bekor qilingan (`-31051` / `-31052`) — yangi hisob yarating.
 
 ## 6. Log'lar
 
@@ -201,7 +310,8 @@ payme not_configured: PAYME_KEY or PAYME_MERCHANT_ID is missing
 
 ## 7. Sandbox'dan keyin
 
-1. `PAYME_KEY` ni TEST_KEY'dan haqiqiy **key**ga almashtiring, qayta deploy.
+1. `PAYME_KEY` ni TEST_KEY'dan haqiqiy **key**ga, `PAYME_CHECKOUT_URL` ni
+   `https://checkout.paycom.uz` ga almashtiring, qayta deploy.
 2. `PAYME_ALLOWED_IPS` ni yoqing (yuqoridagi 15 ta manzil).
 3. Test hisoblarni o‘chirish shart emas; xohlasangiz D1 konsolida
    `UPDATE orders SET status = 'cancelled' WHERE code = 'SANDBOX2' AND status = 'pending';`

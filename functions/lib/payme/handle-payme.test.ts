@@ -1,144 +1,43 @@
 // End-to-end tests of POST /api/payme against a real D1 (Miniflare): every method, every
 // error, idempotency, timeout, refunds and races. Scenarios mirror the Payme sandbox
 // (docs/PAYME-TESTING.md).
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestD1, type TestD1 } from '../../test/d1';
-import { createOrder, findOrderByCode, type Order } from '../orders/repository';
-import { PAYME_ERROR } from './errors';
 import {
-  MAX_PAYME_BODY_BYTES,
-  PAYME_AUTH_RATE_LIMIT,
-  handlePayme,
-  type PaymeDeps,
-  type PaymeFunctionEnv,
-} from './handle-payme';
+  AMOUNT,
+  CODE,
+  DAY,
+  KEY,
+  T0,
+  TX,
+  TX2,
+  createPaymeHarness,
+  createTestOrder,
+  errorCode,
+  type PaymeHarness,
+  type SendInit,
+} from '../../test/payme';
+import { findOrderByCode } from '../orders/repository';
+import { PAYME_ERROR } from './errors';
+import { MAX_PAYME_BODY_BYTES, PAYME_AUTH_RATE_LIMIT } from './handle-payme';
 import { PAYME_TIMEOUT_MS } from './protocol';
 import { findTransaction } from './transactions';
-
-const SITE = 'https://mango-tour.pages.dev';
-const KEY = 'Sandbox-Key-0123456789abcdefghijklmn';
-const AUTH = `Basic ${btoa(`Paycom:${KEY}`)}`;
-const PAYME_IP = '185.234.113.7';
-const DAY = 24 * 60 * 60 * 1000;
-const T0 = Date.UTC(2026, 11, 1, 9, 0, 0);
-const AMOUNT = 450_000_000; // 4 500 000 so'm
-const CODE = 'ABCD2345';
-const TX = '5305e3bab097f420a62ced0b';
-const TX2 = '5305e3bab097f420a62ced0c';
 
 let d1: TestD1;
 beforeAll(async () => (d1 = await createTestD1()));
 afterAll(() => d1.dispose());
 
-/** In-memory stand-in for a KV namespace (only what the rate limiter uses). */
-function fakeKv(): KVNamespace {
-  const store = new Map<string, string>();
-  return {
-    get: async (key: string) => store.get(key) ?? null,
-    put: async (key: string, value: string) => void store.set(key, value),
-  } as unknown as KVNamespace;
-}
-
-interface Harness {
-  env: PaymeFunctionEnv;
-  deps: PaymeDeps;
-  logs: string[];
-  telegram: { text: string; chat_id: string }[];
-  pending: Promise<unknown>[];
-  setNow(ms: number): void;
-  telegramOk: boolean;
-}
-
-let h: Harness;
-
-function harness(): Harness {
-  let now = T0;
-  const result: Harness = {
-    env: {
-      PAYME_KEY: KEY,
-      PAYME_MERCHANT_ID: 'merchant-id',
-      DB: d1.db,
-      LEAD_RATE_LIMIT: fakeKv(),
-      TELEGRAM_BOT_TOKEN: 'bot-token',
-      TELEGRAM_CHAT_ID: '-1001',
-    },
-    logs: [],
-    telegram: [],
-    pending: [],
-    telegramOk: true,
-    setNow: (ms) => void (now = ms),
-    deps: undefined as unknown as PaymeDeps,
-  };
-  result.deps = {
-    now: () => now,
-    log: (line) => void result.logs.push(line),
-    waitUntil: (promise) => void result.pending.push(promise),
-    fetch: vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      result.telegram.push(JSON.parse(String(init?.body)));
-      return result.telegramOk
-        ? Response.json({ ok: true })
-        : Response.json({ ok: false }, { status: 500 });
-    }) as unknown as typeof fetch,
-  };
-  return result;
-}
+let h: PaymeHarness;
 
 beforeEach(async () => {
   await d1.reset();
-  h = harness();
+  h = createPaymeHarness(d1.db);
 });
 
-async function newOrder(code = CODE, overrides: { amountTiyin?: number } = {}): Promise<Order> {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const result = await createOrder(
-    d1.db,
-    {
-      amountTiyin: overrides.amountTiyin ?? AMOUNT,
-      customerName: 'Aliyev <b>',
-      description: 'Samarqand turi',
-      createdById: 1,
-      createdByName: 'Menejer',
-    },
-    {
-      config: { minTiyin: 100, maxTiyin: 10_000_000_000, ttlMs: 3 * DAY },
-      now: T0,
-      randomBytes: () => Uint8Array.from([...code].map((ch) => alphabet.indexOf(ch))),
-    },
-  );
-  if (!result.ok) throw new Error('setup');
-  return result.order;
-}
-
-type RpcBody = {
-  id: number | string | null;
-  result?: Record<string, unknown>;
-  error?: { code: number; message: Record<string, string>; data?: string };
-};
-
-async function send(
-  body: unknown,
-  init: { method?: string; headers?: Record<string, string>; raw?: string } = {},
-): Promise<RpcBody> {
-  const method = init.method ?? 'POST';
-  const request = new Request(`${SITE}/api/payme`, {
-    method,
-    headers: {
-      'content-type': 'application/json; charset=UTF-8',
-      authorization: AUTH,
-      'cf-connecting-ip': PAYME_IP,
-      ...init.headers,
-    },
-    body: method === 'GET' ? undefined : (init.raw ?? JSON.stringify(body)),
-  });
-  const response = await handlePayme(request, h.env, h.deps);
-  expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toMatch(/application\/json/);
-  return response.json();
-}
-
-let rpcId = 1000;
-const rpc = (method: string, params: Record<string, unknown>) =>
-  send({ method, params, id: ++rpcId });
+const newOrder = (code = CODE, overrides: { amountTiyin?: number } = {}) =>
+  createTestOrder(d1.db, code, overrides);
+const send = (body: unknown, init?: SendInit) => h.send(body, init);
+const rpc = (method: string, params: Record<string, unknown>) => h.rpc(method, params);
 
 const check = (amount = AMOUNT, orderId: unknown = CODE) =>
   rpc('CheckPerformTransaction', { amount, account: { order_id: orderId } });
@@ -147,8 +46,6 @@ const create = (id = TX, amount = AMOUNT, orderId: unknown = CODE, time = T0) =>
 const perform = (id = TX) => rpc('PerformTransaction', { id });
 const cancel = (id = TX, reason = 5) => rpc('CancelTransaction', { id, reason });
 const checkTx = (id = TX) => rpc('CheckTransaction', { id });
-
-const errorCode = (body: RpcBody) => body.error?.code;
 
 // ====================================================================== transport & auth
 
@@ -162,7 +59,7 @@ describe('transport and authentication', () => {
         PAYME_ERROR.insufficientPrivilege,
       );
       expect(h.logs.some((l) => l.startsWith('payme not_configured'))).toBe(true);
-      h = harness();
+      h = createPaymeHarness(d1.db);
     }
   });
 
@@ -305,7 +202,11 @@ describe('transport and authentication', () => {
 describe('CheckPerformTransaction', () => {
   it('allows a pending invoice with the exact amount', async () => {
     await newOrder();
-    expect(await check()).toEqual({ result: { allow: true }, id: rpcId });
+    const params = { amount: AMOUNT, account: { order_id: CODE } };
+    expect(await send({ method: 'CheckPerformTransaction', params, id: 77 })).toEqual({
+      result: { allow: true },
+      id: 77,
+    });
   });
 
   it('accepts the code in any case and with surrounding spaces', async () => {

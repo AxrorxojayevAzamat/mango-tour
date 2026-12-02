@@ -59,6 +59,8 @@ namespace `mango-tour-rate-limit` (pastda 4.3-bo‘lim).
 > **Deployments → oxirgi production deploy → ⋯ → Retry deployment**. `TURNSTILE_SITE_KEY` va
 > `SITE_URL` build paytida saytga yoziladi, secret'lar esa yangi deploy'dan boshlab amal qiladi.
 
+To‘lov (Payme) o‘zgaruvchilari va D1 binding — `docs/PAYME-TESTING.md`, 2-bo‘lim.
+
 Hech qachon `TELEGRAM_BOT_TOKEN` yoki `TURNSTILE_SECRET_KEY` ni kodga, `.env.example` ga yoki chatga
 yozmang. Token oshkor bo‘lsa — BotFather'da `/revoke` qiling va yangisini kiriting.
 
@@ -95,14 +97,14 @@ Kalitlar kiritilib, qayta deploy qilingach:
 2. Telegram chatga xabar keladi: ism, telefon, email, yo‘nalish, izoh, sayt tili, Toshkent vaqti.
 3. Kelmasa — 8-bo‘limdagi jadvalga qarang.
 
-## 5. O‘z domeningizni ulash (masalan `mangotour.uz`)
+## 5. O‘z domeningizni ulash (masalan `mango-tour.uz`)
 
-Cloudflare Pages asosiy domenni (`mangotour.uz`, ya’ni `www` siz) faqat domen DNS'i **Cloudflare'da**
+Cloudflare Pages asosiy domenni (`mango-tour.uz`, ya’ni `www` siz) faqat domen DNS'i **Cloudflare'da**
 bo‘lsa ulay oladi. Shuning uchun tavsiya etilgan yo‘l — domenni Cloudflare'ga o‘tkazish (bepul).
 
 ### 5.1. Domenni Cloudflare'ga qo‘shish
 
-1. Cloudflare dashboard → **Add a domain** → `mangotour.uz` → **Free** reja.
+1. Cloudflare dashboard → **Add a domain** → `mango-tour.uz` → **Free** reja.
 2. Cloudflare mavjud DNS yozuvlarini skanerlaydi — tekshirib chiqing (ayniqsa pochta uchun `MX`
    yozuvlari saqlanib qolganiga ishonch hosil qiling).
 3. Cloudflare ikkita **nameserver** beradi (masalan `xxx.ns.cloudflare.com`). Domen ro‘yxatdan
@@ -112,35 +114,57 @@ bo‘lsa ulay oladi. Shuning uchun tavsiya etilgan yo‘l — domenni Cloudflare
 ### 5.2. Domenni Pages loyihasiga ulash
 
 1. **Workers & Pages → mango-tour → Custom domains → Set up a custom domain**.
-2. `mangotour.uz` ni kiriting → Cloudflare DNS yozuvini o‘zi yaratadi → holat **Active** bo‘lguncha
+2. `mango-tour.uz` ni kiriting → Cloudflare DNS yozuvini o‘zi yaratadi → holat **Active** bo‘lguncha
    kuting (SSL sertifikat avtomatik beriladi).
-3. Xuddi shunday `www.mangotour.uz` ni ham qo‘shing.
+3. Xuddi shunday `www.mango-tour.uz` ni ham qo‘shing.
 4. `www` → asosiy domenga yo‘naltirish: **Rules → Redirect Rules → Create rule**:
-   - *When:* Hostname equals `www.mangotour.uz`
-   - *Then:* Dynamic redirect → `concat("https://mangotour.uz", http.request.uri.path)`,
+   - *When:* Hostname equals `www.mango-tour.uz`
+   - *Then:* Dynamic redirect → `concat("https://mango-tour.uz", http.request.uri.path)`,
      status **301**, «Preserve query string» yoqilgan.
 
 > DNS'ni Cloudflare'ga o‘tkazishning iloji bo‘lmasa, faqat **subdomen** (masalan
-> `www.mangotour.uz`) ulanadi: tashqi DNS'da `www` uchun `CNAME → mango-tour.pages.dev` yozuvi
-> qo‘shib, so‘ng 5.2-qadamni bajaring. Asosiy domen (`mangotour.uz`) bu holda Pages'ga ulanmaydi.
+> `www.mango-tour.uz`) ulanadi: tashqi DNS'da `www` uchun `CNAME → mango-tour.pages.dev` yozuvi
+> qo‘shib, so‘ng 5.2-qadamni bajaring. Asosiy domen (`mango-tour.uz`) bu holda Pages'ga ulanmaydi.
 
-### 5.3. Domen ulangandan keyin (majburiy)
+### 5.3. Domen almashtirilganda (majburiy)
 
-1. **`SITE_URL`** = `https://mangotour.uz` (Production, Text) → canonical, hreflang, Open Graph,
-   JSON-LD, `sitemap.xml`, `robots.txt` hammasi yangi domenga o‘tadi.
-2. **Turnstile** widget'ining Hostnames ro‘yxatiga `mangotour.uz` va `www.mangotour.uz` ni qo‘shing.
-3. **Retry deployment**.
-4. Tekshiring: `https://mangotour.uz/robots.txt` va `https://mangotour.uz/sitemap.xml` yangi
-   domenni ko‘rsatishi, `https://mangotour.uz/` → `/uz` ga o‘tishi kerak.
-5. Ixtiyoriy: `mango-tour.pages.dev` ni ham yangi domenga yo‘naltirish — **Bulk Redirects** orqali
-   `mango-tour.pages.dev` → `https://mangotour.uz` (301). Canonical teglar baribir domenni
-   ko‘rsatgani uchun bu majburiy emas.
+Domen Pages'ga ulanib, holati **Active** bo‘lgach (5.2), sayt, to‘lov va bot yangi manzilga
+quyidagi tartibda o‘tkaziladi. Tartib muhim: eski `mango-tour.pages.dev` manzili ishlashda davom
+etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech narsa to‘xtamaydi.
+
+1. **`SITE_URL`** = `https://mango-tour.uz` (Settings → Variables and Secrets, Production, Text).
+   Undan quyidagilar olinadi: canonical, hreflang, Open Graph, JSON-LD, `sitemap.xml`,
+   `robots.txt`, mijozga beriladigan to‘lov havolasi (`https://mango-tour.uz/uz/pay/<kod>`) va
+   Payme'dan qaytish manzili. Ularning hech biri kodda qattiq yozilmagan.
+2. **Turnstile** → widget → **Hostnames**: `mango-tour.uz` va `www.mango-tour.uz` ni qo‘shing
+   (`mango-tour.pages.dev` ni hozircha o‘chirmang).
+3. **Retry deployment** (Deployments → oxirgi production deploy → ⋯).
+4. Yangi domen ishlayotganini tekshiring:
+   - `https://mango-tour.uz/` → `/uz` ga o‘tadi;
+   - `https://mango-tour.uz/robots.txt` va `/sitemap.xml` yangi domenni ko‘rsatadi;
+   - brauzerda `https://mango-tour.uz/api/payme` → JSON `-32300` (404 sahifa emas);
+   - saytdan sinov arizasi Telegram'ga keladi (Turnstile yangi hostname'da o‘tadi).
+5. **Payme kabineti** → kassa → sozlamalar → **Endpoint URL** =
+   `https://mango-tour.uz/api/payme`. Kod va ma’lumotlar bazasi o‘sha-o‘sha, shuning uchun
+   jarayondagi tranzaksiyalar yangi manzil orqali davom etadi. Almashtirgandan keyin
+   **Real-time logs** da birinchi `payme …` qatori kelishini kuzating
+   (`docs/PAYME-TESTING.md`, 6-bo‘lim). `PAYME_CHECKOUT_URL` o‘zgarmaydi.
+6. **Telegram webhook** (`/invoice` buyrug‘i qo‘shilgandan keyin): webhook'ni yangi manzilga
+   qayta ro‘yxatdan o‘tkazing — `npm run telegram:webhook` (URL `SITE_URL` dan olinadi:
+   `https://mango-tour.uz/api/telegram`). Tekshirish: guruhda `/help` javob beradi. Bu qilinmasa,
+   Telegram buyruqlarni eski `pages.dev` manziliga yuborishda davom etadi.
+7. Ixtiyoriy, **faqat 5- va 6-qadamdan keyin**: `mango-tour.pages.dev` ni yangi domenga
+   yo‘naltirish — **Bulk Redirects** orqali `mango-tour.pages.dev` → `https://mango-tour.uz`
+   (301). ⚠️ Redirect `/api/*` ni ham ushlaydi: Payme va Telegram POST so‘rovlari redirect'dan
+   o‘tmaydi, shuning uchun ular hali eski manzilda bo‘lsa, to‘lovlar va bot ishlamay qoladi.
+   Canonical teglar baribir yangi domenni ko‘rsatgani uchun bu qadam majburiy emas.
+8. Turnstile'dan `mango-tour.pages.dev` hostname'ini faqat 7-qadamdan keyin olib tashlang.
 
 ### 5.4. Google Search Console
 
-1. https://search.google.com/search-console → **Add property → Domain** → `mangotour.uz`.
+1. https://search.google.com/search-console → **Add property → Domain** → `mango-tour.uz`.
 2. Tasdiqlash uchun berilgan `TXT` yozuvini Cloudflare DNS'ga qo‘shing.
-3. **Sitemaps** → `https://mangotour.uz/sitemap.xml` ni yuboring.
+3. **Sitemaps** → `https://mango-tour.uz/sitemap.xml` ni yuboring.
 
 ## 6. Kundalik ish
 
@@ -163,7 +187,7 @@ bo‘lsa ulay oladi. Shuning uchun tavsiya etilgan yo‘l — domenni Cloudflare
 - [ ] Hero va galereya suratlari (`docs/IMAGES.md`), alt matnlar mos
 - [ ] Telegram bot, chat ID, Turnstile kalitlari, KV binding → **Retry deployment**
 - [ ] Haqiqiy sinov arizasi Telegram'ga keldi (uchala tildan bittadan)
-- [ ] Custom domen + `SITE_URL` + Turnstile hostname (5-bo‘lim)
+- [ ] Custom domen → 5.3 dagi barcha qadamlar (`SITE_URL`, Turnstile, Payme endpoint, Telegram webhook)
 - [ ] Telefonda tekshirish: menyu, forma, Telegram/WhatsApp tugmalari, galereya
 - [ ] Lighthouse (mobil) qayta o‘lchash — haqiqiy suratlar bilan (`docs/AUDIT.md`)
 - [ ] Google Search Console + sitemap
