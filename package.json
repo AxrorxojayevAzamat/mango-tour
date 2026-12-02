@@ -19,7 +19,8 @@
     "dev:functions": "wrangler pages dev dist/mango-tour/browser --kv LEAD_RATE_LIMIT --d1 DB=802627d2-7e39-4cef-8d85-8d83e211793b --persist-to .wrangler/state --port 8788",
     "db:migrate": "node scripts/d1-migrate.mjs",
     "db:migrate:local": "node scripts/d1-migrate.mjs --local",
-    "invoice:create": "node --env-file-if-exists=.env --import tsx scripts/invoice-create.mts"
+    "invoice:create": "node --env-file-if-exists=.env --import tsx scripts/invoice-create.mts",
+    "telegram:webhook": "node --env-file-if-exists=.env --import tsx scripts/telegram-webhook.mts"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

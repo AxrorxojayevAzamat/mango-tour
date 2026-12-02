@@ -48,6 +48,7 @@ export async function createTestD1(): Promise<TestD1> {
     db,
     async reset() {
       await db.batch([
+        db.prepare('DELETE FROM invoice_drafts'),
         db.prepare('DELETE FROM payme_transactions'),
         db.prepare('DELETE FROM orders'),
       ]);

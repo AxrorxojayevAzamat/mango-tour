@@ -49,15 +49,17 @@ hand-drawn vector mark `src/assets/brand/mango-mark.svg`: `public/brand/logo*.we
 ## Folder structure
 
 ```
-docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklist)
-functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts (routes) + lib/ (logic, *.test.ts)
+docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklist),
+                       PAYME-TESTING.md (sandbox), TELEGRAM-BOT.md (managers' invoice bot)
+functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts, api/telegram.ts (routes) + lib/ (logic, *.test.ts)
                        lib/payme (Merchant API: auth, errors, 6 methods, D1 transactions), see docs/PAYME-TESTING.md
                        lib/orders (provider-agnostic orders + payment lock),
+                       lib/telegram-bot (managers' /invoice /invoices /cancel /help webhook), see docs/TELEGRAM-BOT.md
                        test/ (d1.ts: Miniflare D1, payme.ts: Payme request harness)
 migrations/d1/         D1 schema, NNNN_name.sql; each file records itself in `_migrations`
 public/                static files copied as-is (_redirects, _headers, icons, brand/, images/)
 scripts/               node build helpers (brand, postbuild, images, seo), d1 (migrate, openD1),
-                       invoice-create.mts (CLI, run via tsx; type-checked by scripts/tsconfig.json)
+                       invoice-create.mts, telegram-webhook.mts (CLIs, run via tsx; type-checked by scripts/tsconfig.json)
 src/
   content/             content.model.ts (SiteContent), ids.ts, site-config.ts (client data),
                        uz.ts / en.ts / ru.ts, content.spec.ts
@@ -112,6 +114,7 @@ npm run images         # build responsive WebP ladders from src/assets/images
 npm run db:migrate     # apply pending migrations/d1/*.sql to the PRODUCTION D1 (needs CLOUDFLARE_API_TOKEN)
 npm run db:migrate:local  # same for the local D1 used by dev:functions (.wrangler/state)
 npm run invoice:create -- --amount 1000 --name "Test" [--description …] [--local]  # invoice via createOrder (production D1 through a wrangler remote binding)
+npm run telegram:webhook [-- --info | --delete]  # point the bot's webhook at {SITE_URL}/api/telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET)
 ```
 
 Every stage must end with a clean `npm run build` and `npm test`, then a meaningful commit.
