@@ -37,6 +37,7 @@ export interface SiteContent {
   readonly faq: FaqContent;
   readonly footer: FooterContent;
   readonly floating: FloatingContactsContent;
+  readonly pay: PayPageContent;
 }
 
 /** <head> tags. `title` ≤ 60 chars, `description` 70–160 chars (checked by tests). */
@@ -183,4 +184,50 @@ export interface FloatingContactsContent {
   readonly label: string;
   readonly telegram: string;
   readonly whatsapp: string;
+}
+
+/** Pay page `/:lang/pay/:code` (not prerendered, noindex). */
+export interface PayPageContent {
+  /** <title>. Must contain `{code}`. */
+  readonly title: string;
+  /** Accessible name of the logo link back to the landing page. */
+  readonly homeLink: string;
+  readonly heading: string;
+  readonly fields: {
+    /** Fixed wording agreed with the client: uz «Hisob raqami», ru «Номер счёта», en «Invoice number». */
+    readonly code: string;
+    readonly description: string;
+    readonly amount: string;
+  };
+  /** Amount with currency. Must contain `{amount}`. */
+  readonly amount: string;
+  readonly payWithPayme: string;
+  readonly payWithClick: string;
+  readonly redirecting: string;
+  readonly secureNote: string;
+  readonly loading: string;
+  /** Shown while the page polls the status after the customer came back from Payme. */
+  readonly checking: string;
+  readonly checkingTimeout: string;
+  readonly states: {
+    readonly paid: PayStateText;
+    readonly cancelled: PayStateText;
+    readonly expired: PayStateText;
+    readonly notFound: PayStateText;
+    readonly error: PayStateText;
+  };
+  readonly retry: string;
+  readonly checkoutErrors: {
+    readonly paymentInProgress: string;
+    readonly rateLimited: string;
+    readonly unavailable: string;
+  };
+  /** Before the phone number at the bottom of the card. */
+  readonly help: string;
+  readonly backToSite: string;
+}
+
+export interface PayStateText {
+  readonly title: string;
+  readonly text: string;
 }

@@ -356,4 +356,51 @@ export const en = {
     telegram: 'Message us on Telegram',
     whatsapp: 'Message us on WhatsApp',
   },
+  pay: {
+    title: 'Invoice {code} — payment | mango_tour',
+    homeLink: 'mango_tour — home page',
+    heading: 'Pay your invoice',
+    fields: { code: 'Invoice number', description: 'Description', amount: 'Amount due' },
+    amount: '{amount} UZS',
+    payWithPayme: 'Pay with Payme',
+    payWithClick: 'Pay with Click',
+    redirecting: 'Opening Payme…',
+    secureNote: 'Payment takes place on Payme’s secure page. We never see your card details.',
+    loading: 'Loading the invoice…',
+    checking: 'Checking your payment. Please keep this page open — it takes a few seconds.',
+    checkingTimeout:
+      'The payment is not confirmed yet. If your card was charged, refresh this page a little later or message your manager.',
+    states: {
+      paid: {
+        title: 'Invoice paid',
+        text: 'Thank you! Your payment has been received. Your manager will contact you shortly.',
+      },
+      cancelled: {
+        title: 'Invoice cancelled',
+        text: 'This invoice is no longer accepted for payment. If you have questions, please contact your manager.',
+      },
+      expired: {
+        title: 'Invoice expired',
+        text: 'This invoice can no longer be paid. Please ask your manager for a new one.',
+      },
+      notFound: {
+        title: 'Invoice not found',
+        text: 'Please check the link: it must match the one in your manager’s message exactly.',
+      },
+      error: {
+        title: 'Could not load the invoice',
+        text: 'Check your internet connection and try again.',
+      },
+    },
+    retry: 'Try again',
+    checkoutErrors: {
+      paymentInProgress:
+        'A payment for this invoice has already started. Please try again in a few minutes.',
+      rateLimited: 'Too many attempts. Please try again in a few minutes.',
+      unavailable:
+        'We could not start the payment right now. Please try again later or message your manager.',
+    },
+    help: 'Questions?',
+    backToSite: 'Back to the website',
+  },
 } as const satisfies SiteContent;

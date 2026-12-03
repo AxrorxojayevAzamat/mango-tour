@@ -1,1 +1,7 @@
 /  /uz  301
+
+# Pay page: invoices exist only at runtime, so /{lang}/pay/<code> is served by the client-side
+# shell (scripts/postbuild.mjs writes pay-shell.html). Status 200 = rewrite: the URL stays.
+/uz/pay/:code  /pay-shell  200
+/en/pay/:code  /pay-shell  200
+/ru/pay/:code  /pay-shell  200
