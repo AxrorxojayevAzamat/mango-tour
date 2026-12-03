@@ -93,11 +93,13 @@ describe('site content', () => {
           [content.leadForm.errors.nameTooShort, ['min']],
           [content.leadForm.errors.tooLong, ['max']],
           [content.footer.copyright, ['year']],
+          [content.pay.title, ['code']],
+          [content.pay.amount, ['amount']],
         ];
         for (const [template, names] of required) {
           expect(sorted(placeholdersOf(template)), template).toEqual(sorted(names));
         }
-        const known = new Set(['name', 'current', 'total', 'min', 'max', 'year']);
+        const known = new Set(['name', 'current', 'total', 'min', 'max', 'year', 'code', 'amount']);
         for (const [path, value] of strings(content)) {
           for (const name of placeholdersOf(value)) {
             expect(known.has(name), `${path}: {${name}}`).toBe(true);
@@ -128,6 +130,12 @@ describe('site content', () => {
       });
     });
   }
+
+  it('uses the invoice-number wording agreed with the client', () => {
+    expect(uz.pay.fields.code).toBe('Hisob raqami');
+    expect(ru.pay.fields.code).toBe('Номер счёта');
+    expect(en.pay.fields.code).toBe('Invoice number');
+  });
 
   describe('uz typography', () => {
     const texts = strings(uz);

@@ -60,10 +60,16 @@ qayta deploy qilish kifoya.
 | Sandbox | `https://test.paycom.uz` |
 | Production | `https://checkout.paycom.uz` |
 
-Manzil kodda qattiq yozilmaydi — faqat `PAYME_CHECKOUT_URL` env'idan olinadi (mijozni Payme
-to‘lov sahifasiga yuborish 5-bosqichda, to‘lov sahifasi bilan birga qo‘shiladi; 3-bosqichdagi
-`invoice:create` ham test havolani shu manzildan quradi). `checkout.test.paycom.uz` degan manzil
+Manzil kodda qattiq yozilmaydi — faqat `PAYME_CHECKOUT_URL` env'idan olinadi: undan to‘lov
+sahifasidagi «Payme orqali to‘lash» tugmasi (`POST /api/orders/<kod>/checkout/payme`) va
+`invoice:create` chiqaradigan test havola quriladi. `checkout.test.paycom.uz` degan manzil
 **ishlatilmaydi** — u noto‘g‘ri. Merchant API (`/api/payme`) bu o‘zgaruvchiga bog‘liq emas.
+
+Production saytda (so‘rov `SITE_URL` domeniga kelganda) sandbox manzili ishlatilsa, har bir
+checkout'da log'ga ogohlantirish yoziladi (6-bo‘lim): `orders WARNING: PAYME_CHECKOUT_URL is the
+Payme sandbox …`. Sandbox sinovi paytida bu kutilgan holat; haqiqiy to‘lovlar boshlanishidan oldin
+7-bo‘limdagi almashtirish qilinmasa, mijozlar to‘lay olmaydi. Preview deploy'larda ogohlantirish
+chiqmaydi.
 ## 2. Tayyorgarlik (Cloudflare Pages → mango-tour → Settings)
 
 Kalitlarni faqat Pages paneliga o‘zingiz kiritasiz — repoga yoki `.env.example`ga yozilmaydi.
@@ -141,7 +147,22 @@ Xatolar: `Jadval yo‘q` → migratsiya qilinmagan; `Cloudflare'ga ulanib bo‘l
 `Summa juda kichik/katta` → `INVOICE_MIN_UZS` / `INVOICE_MAX_UZS` (standart 1 000 – 100 000 000
 so‘m; skript ularni shell/.env'dan o‘qiydi, Pages'dagi qiymatni emas).
 
-### 3.2. Zaxira yo‘l: D1 konsoli
+### 3.2. To‘lov sahifasi orqali (mijoz ko‘radigan yo‘l)
+
+1. Hisob yarating (3.1 yoki Telegram'da `/invoice`) va **To‘lov sahifasi** havolasini oching:
+   `https://mango-tour.pages.dev/uz/pay/<kod>` (`/ru/…`, `/en/…` ham ishlaydi).
+2. Sahifada hisob raqami, tavsif va summa ko‘rinadi → **«Payme orqali to‘lash»**. Brauzer
+   havolani serverdan oladi (summa faqat D1'dan, brauzer faqat tilni yuboradi) va
+   `test.paycom.uz` ga o‘tadi; Payme sahifasi tanlangan tilda ochiladi.
+3. Sandbox'da test karta bilan to‘lang (kartalar sandbox kabinetida ko‘rsatiladi). Payme mijozni
+   `{SITE_URL}/<til>/pay/<kod>` ga qaytaradi; sahifa holatni 2 daqiqagacha har 3 soniyada
+   tekshiradi va «Hisob to‘langan» ni ko‘rsatadi. Guruhga «✅ Hisob №… to‘landi» xabari keladi.
+4. To‘langan, bekor qilingan va muddati o‘tgan hisoblarda tugma chiqmaydi; noto‘g‘ri kodda —
+   «Hisob topilmadi».
+
+Sahifa qanday ishlashi (statik build, `_redirects`) — `docs/DEPLOY.md`, 1.1.
+
+### 3.3. Zaxira yo‘l: D1 konsoli
 
 Kompyuterda Node bo‘lmasa — Cloudflare → D1 → `mango-tour` → Console, bitta qator:
 
@@ -351,12 +372,24 @@ payme auth_failed
 payme not_configured: PAYME_KEY or PAYME_MERCHANT_ID is missing
 ```
 
-`Authorization` header, kalit va mijoz ismi log'ga hech qachon yozilmaydi.
+To‘lov sahifasining endpoint'lari:
+
+```
+orders checkout payme order=6YNBVZJH -> ok lang=uz (sandbox)
+orders checkout payme order=6YNBVZJH -> not_payable paid
+orders checkout payme order=6YNBVZJH -> payment_in_progress
+orders WARNING: PAYME_CHECKOUT_URL is the Payme sandbox (test.paycom.uz) on the production site …
+orders get -> rate_limited
+```
+
+`Authorization` header, kalit, merchant ID, checkout havolasi va mijoz ismi log'ga hech qachon
+yozilmaydi.
 
 ## 7. Sandbox'dan keyin
 
 1. `PAYME_KEY` ni TEST_KEY'dan haqiqiy **key**ga, `PAYME_CHECKOUT_URL` ni
-   `https://checkout.paycom.uz` ga almashtiring, qayta deploy.
+   `https://checkout.paycom.uz` ga almashtiring, qayta deploy. Log'dagi `orders WARNING:
+   PAYME_CHECKOUT_URL is the Payme sandbox` yo‘qolishi kerak.
 2. `PAYME_ALLOWED_IPS` ni yoqing (yuqoridagi 15 ta manzil).
 3. Test hisoblarni o‘chirish shart emas; xohlasangiz D1 konsolida
    `UPDATE orders SET status = 'cancelled' WHERE code = 'SANDBOX2' AND status = 'pending';`

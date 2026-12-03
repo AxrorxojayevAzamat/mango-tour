@@ -10,7 +10,7 @@ agency (Uzbekistan cities + Central Asia). Goal: collect free-consultation leads
 |---|---|
 | Framework | Angular 22 (standalone, signals, `@if`/`@for`, typed Reactive Forms). OnPush is the v22 default, but we still declare `changeDetection: ChangeDetectionStrategy.OnPush` explicitly. Zoneless (v22 default). |
 | Rendering | `@angular/ssr` **build-time prerender only** — `outputMode: "static"`. No Node server at runtime. |
-| Routes | `/uz` (default), `/en`, `/ru`. `/` → `/uz` via `public/_redirects` (301) plus a prerendered meta-refresh fallback. Unknown paths → `/uz`. |
+| Routes | `/uz` (default), `/en`, `/ru`. `/` → `/uz` via `public/_redirects` (301) plus a prerendered meta-refresh fallback. Unknown paths → `/uz`. Pay page `/:lang/pay/:code` (`pages/pay`) is `RenderMode.Client`: postbuild turns `index.csr.html` into `pay-shell.html` (+ robots noindex) and `_redirects` rewrites `/{uz,en,ru}/pay/:code` → `/pay-shell` (200). Not in the sitemap. |
 | Clean URLs | `scripts/postbuild.mjs` flattens `uz/index.html` → `uz.html` so Cloudflare Pages serves `/uz` without a trailing slash. |
 | Content | One typed file per language in `src/content/{uz,en,ru}.ts`, each `as const satisfies SiteContent` (`content.model.ts`) → a missing field fails the build. Fixed lists (cities, FAQ, …) are `Record<Id, …>` keyed by the ids in `src/content/ids.ts`, which also define display order. Language-neutral client data (phone, links, stat numbers, image paths) lives only in `src/content/site-config.ts`. `{placeholders}` in text are filled with `fill()` (`core/i18n/fill.ts`). Never hardcode user-facing text in templates. |
 | Content loading | `contentResolver` (`core/content/`) activates the language and lazy-loads only that language's chunk; the result is bound to `HomePage.content` (`withComponentInputBinding`). Sections receive their slice via `input()`. |
@@ -25,7 +25,8 @@ agency (Uzbekistan cities + Central Asia). Goal: collect free-consultation leads
 | Overlays | Lightbox = native `<dialog>` + `showModal()` (focus trap, Escape, inert page). FAQ = native `<details name="faq">` (exclusive). Prefer native elements over hand-rolled ARIA widgets. |
 | Anchor links | In-page links are plain `href="/{lang}#{anchor}"` (never bare `#x`: `<base href="/">` would resolve it to `/#x`). The router scrolls to anchors; `Header` gives `ViewportScroller` the fixed-header offset. |
 | Forms → leads | `app-lead-form` (typed Reactive Forms) POSTs JSON to the Pages Function `functions/api/lead.ts` → Telegram bot. Validation rules live ONCE in `src/app/core/lead/lead-rules.ts` (framework-free) and are imported by both the form and the function. Pipeline: origin check → size → JSON → honeypot (`website`, silent fake success) → validation (422 + field codes) → KV rate-limit (5 / 10 min / hashed IP, binding `LEAD_RATE_LIMIT`, soft-fails open) → Turnstile siteverify → Telegram `sendMessage` (HTML, every value escaped, time in Asia/Tashkent). `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_SECRET_KEY` are **server-only**; never import `functions/` or these names from `src/`. |
-| Public build env | `scripts/env.mjs` (runs before build/start/test, reads `.env` locally) writes git-ignored `src/app/core/config/public-env.generated.ts` with ONLY public values: `TURNSTILE_SITE_KEY` (defaults to Cloudflare's always-pass test key) and `SITE_URL`. |
+| Public build env | `scripts/env.mjs` (runs before build/start/test, reads `.env` locally) writes git-ignored `src/app/core/config/public-env.generated.ts` with ONLY public values: `TURNSTILE_SITE_KEY` (defaults to Cloudflare's always-pass test key), `SITE_URL` and `CLICK_ENABLED` (pay page's Click button, default false). |
+| Pay page ↔ API | `GET /api/orders/<code>` (public view: code, description, amount, status only) and `POST /api/orders/<code>/checkout/payme` (`{lang}` → `{url}`, amount from D1 only) in `functions/lib/orders/handle-orders.ts`; shared contract `core/payments/order-api.ts`. Official Payme logo `public/payments/payme.svg` — Payme's file, unmodified; never redraw it. |
 | Cloudflare config | No `wrangler.toml`: env vars, secrets and the KV binding are set in the Pages dashboard (a `wrangler.toml` would make those read-only there). Local: `npm run dev:functions` (wrangler reads `.env`, in-memory KV). |
 | Deploy | Cloudflare Pages: build `npm run build`, output `dist/mango-tour/browser`, functions in `functions/`. |
 | SEO | `SeoService` (applied in `contentResolver`, so prerendered heads are complete): title, description, canonical, hreflang uz/en/ru + x-default, OG, Twitter, JSON-LD `@graph` (WebSite, TravelAgency, FAQPage) from `core/seo/structured-data.ts`. Placeholder contact data is never emitted (`isPlaceholder`). `postbuild` writes `sitemap.xml` + `robots.txt`; `public/404.html` (noindex) is the real 404; `public/_headers` sets security + cache headers. |
@@ -51,13 +52,14 @@ hand-drawn vector mark `src/assets/brand/mango-mark.svg`: `public/brand/logo*.we
 ```
 docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklist),
                        PAYME-TESTING.md (sandbox), TELEGRAM-BOT.md (managers' invoice bot)
-functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts, api/telegram.ts (routes) + lib/ (logic, *.test.ts)
+functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts, api/telegram.ts, api/orders/[code].ts,
+                       api/orders/[code]/checkout/payme.ts (routes) + lib/ (logic, *.test.ts)
                        lib/payme (Merchant API: auth, errors, 6 methods, D1 transactions), see docs/PAYME-TESTING.md
-                       lib/orders (provider-agnostic orders + payment lock),
+                       lib/orders (provider-agnostic orders + payment lock, pay-page endpoints),
                        lib/telegram-bot (managers' /invoice /invoices /cancel /help webhook), see docs/TELEGRAM-BOT.md
                        test/ (d1.ts: Miniflare D1, payme.ts: Payme request harness)
 migrations/d1/         D1 schema, NNNN_name.sql; each file records itself in `_migrations`
-public/                static files copied as-is (_redirects, _headers, icons, brand/, images/)
+public/                static files copied as-is (_redirects, _headers, icons, brand/, images/, payments/)
 scripts/               node build helpers (brand, postbuild, images, seo), d1 (migrate, openD1),
                        invoice-create.mts, telegram-webhook.mts (CLIs, run via tsx; type-checked by scripts/tsconfig.json)
 src/
@@ -70,6 +72,7 @@ src/
                        images (loader), lead (lead-rules shared with functions, prefill),
                        turnstile (lazy loader), config (generated public env), seo, …
     pages/home/        HomePage — composes all sections for one language
+    pages/pay/         PayPage — invoice pay page (client-rendered, noindex)
     sections/          header, lang-switcher, hero, footer, … (one BEM block each)
     shared/            reusable UI: icon (hand-drawn set in icons.ts), button, section-heading,
                        place-card, lightbox, phone-mask

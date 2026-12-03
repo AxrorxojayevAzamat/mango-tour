@@ -17,8 +17,32 @@ GitHub (main) ──push──▶ Cloudflare Pages build ──▶ statik faylla
   Server yo‘q, hammasi Cloudflare CDN'dan beriladi.
 - **`/api/lead`** — ariza formasini qabul qiladigan Pages Function. U Turnstile'ni tekshiradi,
   rate-limit uchun KV'dan foydalanadi va arizani Telegram botga yuboradi.
+- **To‘lov sahifasi** `/<til>/pay/<kod>` — 1.1-bo‘lim.
 - `main` ga har push → **production** deploy. Boshqa branch'lar → **preview** deploy
   (`<branch>.mango-tour.pages.dev`), production'ga ta’sir qilmaydi.
+
+### 1.1. To‘lov sahifasi statik build bilan qanday ishlaydi
+
+Hisoblar ish vaqtida (Telegram `/invoice`, `invoice:create`) yaratiladi, shuning uchun
+`/uz/pay/<kod>` sahifasini build paytida prerender qilib bo‘lmaydi:
+
+1. `src/app/app.routes.server.ts` — `:lang/pay/:code` marshruti `RenderMode.Client`: Angular build
+   uning uchun HTML yaratmaydi, faqat client-side shell (`index.csr.html`) chiqaradi.
+2. `scripts/postbuild.mjs` shell'ni `pay-shell.html` ga aylantiradi va unga
+   `<meta name="robots" content="noindex, nofollow">` qo‘shadi (`index.csr.html` o‘chiriladi).
+3. `public/_redirects` — `/uz/pay/:code /pay-shell 200` (shuningdek `/en`, `/ru`). Status **200**
+   — bu *rewrite*: brauzer manzili `/uz/pay/ABCD2345` bo‘lib qoladi, Pages esa shell'ni beradi.
+4. Brauzerda Angular ishga tushadi, kodni oladi va `GET /api/orders/<kod>` dan faqat kod, tavsif,
+   summa va holatni o‘qiydi (mijoz ismi chiqmaydi). «Payme orqali to‘lash» →
+   `POST /api/orders/<kod>/checkout/payme` — checkout havolasini **server** D1'dagi summadan
+   quradi; brauzer faqat tilni yuboradi. Payme'dan qaytish manzili:
+   `{SITE_URL}/<til>/pay/<kod>`; qaytgach sahifa holatni 2 daqiqagacha har 3 soniyada tekshiradi.
+5. Indekslanmaydi: shell'dagi meta, sahifa o‘zi qo‘yadigan `robots` meta, `_headers` dagi
+   `X-Robots-Tag: noindex, nofollow`; `sitemap.xml` ga kirmaydi.
+
+Rate-limit (mavjud KV `LEAD_RATE_LIMIT`): `GET` da faqat **topilmagan** kodlar sanaladi (10
+daqiqada IP'ga 30 ta — kod taxmin qilishni to‘xtatadi; haqiqiy hisobni kuzatish KV yozuvi
+sarflamaydi), checkout — 10 daqiqada IP'ga 10 ta.
 
 ## 2. Pages loyihasi sozlamalari
 
@@ -48,6 +72,7 @@ uchun alohida kiritiladi (Preview'ga test kalitlari va test chat qo‘yish tavsi
 | `NODE_VERSION` | Text | build | `22.23.4` (allaqachon qo‘shilgan; `.node-version` fayli ham bor) |
 | `TURNSTILE_SITE_KEY` | Text | build → brauzer | Turnstile **Site Key** (ochiq kalit, bu normal) |
 | `SITE_URL` | Text | build → canonical, hreflang, OG, sitemap | o‘z domeningiz ulanguncha **qo‘ymang** (standart: `https://mango-tour.pages.dev`) |
+| `CLICK_ENABLED` | Text | build → to‘lov sahifasi | «Click orqali to‘lash» tugmasi. Click integratsiyasi tayyor bo‘lguncha **qo‘ymang** (standart `false`); faqat `true`/`false` |
 | `TELEGRAM_BOT_TOKEN` | **Secret** | faqat `/api/lead` | BotFather bergan token |
 | `TELEGRAM_CHAT_ID` | Text | faqat `/api/lead` | arizalar keladigan chat ID (`-100…`) |
 | `TURNSTILE_SECRET_KEY` | **Secret** | faqat `/api/lead` | Turnstile **Secret Key** |
@@ -191,6 +216,7 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
 - [ ] Hero va galereya suratlari (`docs/IMAGES.md`), alt matnlar mos
 - [ ] Telegram bot, chat ID, Turnstile kalitlari, KV binding → **Retry deployment**
 - [ ] Haqiqiy sinov arizasi Telegram'ga keldi (uchala tildan bittadan)
+- [ ] Payme production kalit va `PAYME_CHECKOUT_URL=https://checkout.paycom.uz` (log'da `orders WARNING` yo‘q), to‘lov sahifasidan haqiqiy kichik to‘lov
 - [ ] Custom domen → 5.3 dagi barcha qadamlar (`SITE_URL`, Turnstile, Payme endpoint, Telegram webhook)
 - [ ] Telefonda tekshirish: menyu, forma, Telegram/WhatsApp tugmalari, galereya
 - [ ] Lighthouse (mobil) qayta o‘lchash — haqiqiy suratlar bilan (`docs/AUDIT.md`)
@@ -210,6 +236,9 @@ avtomatik qo‘shiladi.
 | Turnstile vidjeti ko‘rinmaydi | Site key yo‘q (test kalit ishlatilmoqda) yoki brauzer kengaytmasi bloklagan | `TURNSTILE_SITE_KEY` + Retry deployment |
 | `rate_limited` (429) | Bir IP'dan 10 daqiqada 5 tadan ortiq ariza | Kuting; sinov paytida boshqa tarmoqdan yuboring |
 | Canonical/sitemap eski domenni ko‘rsatadi | `SITE_URL` o‘zgartirilgandan keyin deploy qilinmagan | Retry deployment |
+| `/uz/pay/<kod>` → 404 sahifa | `_redirects` yoki `pay-shell.html` deploy'da yo‘q | Build log'ida `postbuild: … pay-shell.html` qatori borligini tekshiring |
+| To‘lov sahifasi: «Hozir to‘lovni boshlab bo‘lmadi», log'da `orders checkout payme … -> not_configured (…)` | `PAYME_MERCHANT_ID` / `PAYME_CHECKOUT_URL` yo‘q yoki noto‘g‘ri, yoki D1 binding yo‘q | Qavs ichida nima yetishmasligi yozilgan; `docs/PAYME-TESTING.md` 2-bo‘lim → Retry deployment |
+| Log'da `orders WARNING: PAYME_CHECKOUT_URL is the Payme sandbox` | Production'da sandbox kassa | Sinov paytida normal; ishga tushirishda `docs/PAYME-TESTING.md` 7-bo‘lim |
 | `/uz/` → `/uz` ga 308 | Pages'ning toza URL qoidasi | Bu to‘g‘ri, o‘zgartirish kerak emas |
 
 Lokal sinash (`npm run build` + `npm run dev:functions`) — `README.md` → «Formani lokal sinash».

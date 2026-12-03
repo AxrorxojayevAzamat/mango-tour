@@ -71,6 +71,16 @@ export class SeoService {
     script.textContent = serializeJsonLd(buildStructuredData(siteUrl, lang, content));
   }
 
+  /**
+   * Pages that must never be indexed (the pay page): drops every landing tag (canonical,
+   * hreflang, OG, JSON-LD) and adds `robots: noindex, nofollow`.
+   */
+  applyPrivatePage(title: string): void {
+    this.document.head.querySelectorAll(`[${MARK}]`).forEach((el) => el.remove());
+    this.title.setTitle(title);
+    this.append('meta', { name: 'robots', content: 'noindex, nofollow' });
+  }
+
   private append(tag: string, attrs: Record<string, string>): HTMLElement {
     const el = this.document.createElement(tag);
     el.setAttribute(MARK, '');

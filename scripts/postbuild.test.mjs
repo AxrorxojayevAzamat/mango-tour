@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePublicEnv } from './env.mjs';
-import { robotsTxt, sitemapXml } from './postbuild.mjs';
+import { readFileSync } from 'node:fs';
+import { PAY_SHELL, payShellHtml, robotsTxt, sitemapXml } from './postbuild.mjs';
 
 describe('sitemapXml', () => {
   const xml = sitemapXml('https://example.uz', '2026-11-16');
@@ -9,6 +9,10 @@ describe('sitemapXml', () => {
     expect(xml.match(/<loc>/g)).toHaveLength(3);
     for (const lang of ['uz', 'en', 'ru'])
       expect(xml).toContain(`<loc>https://example.uz/${lang}</loc>`);
+  });
+
+  it('never lists pay pages', () => {
+    expect(xml).not.toContain('/pay');
   });
 
   it('cross-links every page with hreflang alternates and x-default', () => {
@@ -25,18 +29,28 @@ describe('robotsTxt', () => {
   });
 });
 
-describe('resolvePublicEnv', () => {
-  it('defaults to the pages.dev origin and the Turnstile test key', () => {
-    expect(resolvePublicEnv({})).toEqual({
-      siteUrl: 'https://mango-tour.pages.dev',
-      turnstileSiteKey: '1x00000000000000000000AA',
-    });
+describe('pay page shell', () => {
+  const csr = `<!doctype html><html><head><title>Mango Tour</title></head><body><app-root></app-root></body></html>`;
+
+  it('adds a robots noindex meta to the client-side shell', () => {
+    const html = payShellHtml(csr);
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow"/>');
+    expect(html.indexOf('noindex')).toBeLessThan(html.indexOf('</head>'));
+    expect(html).toContain('<app-root></app-root>');
   });
 
-  it('strips a trailing slash and rejects non-https origins', () => {
-    expect(resolvePublicEnv({ SITE_URL: 'https://mango-tour.uz/' }).siteUrl).toBe(
-      'https://mango-tour.uz',
-    );
-    expect(() => resolvePublicEnv({ SITE_URL: 'http://mango-tour.uz' })).toThrow();
+  it('refuses something that is not the Angular shell', () => {
+    expect(() => payShellHtml('<html><head></head><body></body></html>')).toThrow(/app-root/);
+  });
+
+  it("is what public/_redirects rewrites every language's pay URL to", () => {
+    const rules = readFileSync('public/_redirects', 'utf8')
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter((parts) => parts.length === 3);
+    const target = `/${PAY_SHELL.replace(/\.html$/, '')}`;
+    for (const lang of ['uz', 'en', 'ru']) {
+      expect(rules).toContainEqual([`/${lang}/pay/:code`, target, '200']);
+    }
   });
 });

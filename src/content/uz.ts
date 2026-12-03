@@ -358,4 +358,52 @@ export const uz = {
     telegram: 'Telegram orqali yozish',
     whatsapp: 'WhatsApp orqali yozish',
   },
+  pay: {
+    title: 'Hisob №{code} — to‘lov | mango_tour',
+    homeLink: 'mango_tour — bosh sahifa',
+    heading: 'Hisobni to‘lash',
+    fields: { code: 'Hisob raqami', description: 'Tavsif', amount: 'To‘lov summasi' },
+    amount: '{amount} so‘m',
+    payWithPayme: 'Payme orqali to‘lash',
+    payWithClick: 'Click orqali to‘lash',
+    redirecting: 'Payme sahifasiga o‘tilmoqda…',
+    secureNote:
+      'To‘lov Payme’ning himoyalangan sahifasida amalga oshiriladi. Karta ma’lumotlaringiz bizga ko‘rinmaydi.',
+    loading: 'Hisob ma’lumotlari yuklanmoqda…',
+    checking: 'To‘lov tekshirilmoqda. Sahifani yopmang — natija bir necha soniyada chiqadi.',
+    checkingTimeout:
+      'To‘lov hali tasdiqlanmadi. Agar kartadan pul yechilgan bo‘lsa, birozdan so‘ng sahifani yangilang yoki menejeringizga yozing.',
+    states: {
+      paid: {
+        title: 'Hisob to‘langan',
+        text: 'Rahmat! To‘lov qabul qilindi. Menejeringiz tez orada siz bilan bog‘lanadi.',
+      },
+      cancelled: {
+        title: 'Hisob bekor qilingan',
+        text: 'Bu hisob bo‘yicha to‘lov qabul qilinmaydi. Savollar bo‘lsa, menejeringizga murojaat qiling.',
+      },
+      expired: {
+        title: 'Hisob muddati o‘tgan',
+        text: 'Bu hisobni endi to‘lab bo‘lmaydi. Yangi hisob olish uchun menejeringizga murojaat qiling.',
+      },
+      notFound: {
+        title: 'Hisob topilmadi',
+        text: 'Havolani tekshiring: u menejeringiz yuborgan xabardagi bilan aynan bir xil bo‘lishi kerak.',
+      },
+      error: {
+        title: 'Ma’lumotlarni yuklab bo‘lmadi',
+        text: 'Internet aloqasini tekshirib, qayta urinib ko‘ring.',
+      },
+    },
+    retry: 'Qayta urinish',
+    checkoutErrors: {
+      paymentInProgress:
+        'Bu hisob bo‘yicha to‘lov allaqachon boshlangan. Bir necha daqiqadan so‘ng qayta urinib ko‘ring.',
+      rateLimited: 'Urinishlar juda ko‘p. Bir necha daqiqadan so‘ng qayta urinib ko‘ring.',
+      unavailable:
+        'Hozir to‘lovni boshlab bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring yoki menejeringizga yozing.',
+    },
+    help: 'Savollar bo‘yicha:',
+    backToSite: 'Saytga qaytish',
+  },
 } as const satisfies SiteContent;

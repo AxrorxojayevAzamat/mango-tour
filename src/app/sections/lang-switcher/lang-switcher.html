@@ -4,7 +4,7 @@
       <a
         class="lang-switcher__link"
         [class.lang-switcher__link--active]="code === current()"
-        [routerLink]="['/', code]"
+        [routerLink]="['/', code].concat(path())"
         [attr.hreflang]="meta[code].htmlLang"
         [attr.lang]="meta[code].htmlLang"
         [attr.aria-current]="code === current() ? 'page' : null"

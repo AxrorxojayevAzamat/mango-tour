@@ -1,0 +1,120 @@
+@let c = content().pay;
+@let o = order();
+<div class="pay-page">
+  <header class="pay-page__header">
+    <a class="pay-page__logo" [href]="'/' + lang()" [attr.aria-label]="c.homeLink">
+      <img
+        class="pay-page__logo-image"
+        ngSrc="brand/logo"
+        width="208"
+        height="40"
+        alt=""
+        priority
+      />
+    </a>
+    <app-lang-switcher
+      [current]="lang()"
+      [label]="content().nav.languageSwitcher"
+      [path]="switcherPath()"
+    />
+  </header>
+
+  <main class="pay-page__main" id="main">
+    <section
+      class="pay-page__card"
+      [class.pay-page__card--paid]="view() === 'paid'"
+      aria-labelledby="pay-title"
+      [attr.aria-busy]="view() === 'loading'"
+    >
+      <!-- One live region announces every state change (loaded, paid, errors). -->
+      <div class="pay-page__status" role="status" aria-live="polite">
+        @if (stateText(); as state) {
+          <h1 class="pay-page__title" id="pay-title">{{ state.title }}</h1>
+          <p class="pay-page__text">{{ state.text }}</p>
+        } @else {
+          <h1 class="pay-page__title" id="pay-title">{{ c.heading }}</h1>
+          @if (view() === 'loading') {
+            <p class="pay-page__text">{{ c.loading }}</p>
+          }
+        }
+        @if (checking()) {
+          <p class="pay-page__note">{{ c.checking }}</p>
+        }
+        @if (checkingTimedOut()) {
+          <p class="pay-page__note">{{ c.checkingTimeout }}</p>
+        }
+      </div>
+
+      @if (o && showDetails()) {
+        <dl class="pay-page__details">
+          <div class="pay-page__row">
+            <dt class="pay-page__label">{{ c.fields.code }}</dt>
+            <dd class="pay-page__value pay-page__value--code">{{ o.code }}</dd>
+          </div>
+          @if (o.description) {
+            <div class="pay-page__row">
+              <dt class="pay-page__label">{{ c.fields.description }}</dt>
+              <dd class="pay-page__value">{{ o.description }}</dd>
+            </div>
+          }
+          <div class="pay-page__row">
+            <dt class="pay-page__label">{{ c.fields.amount }}</dt>
+            <dd class="pay-page__value pay-page__value--amount">{{ amount() }}</dd>
+          </div>
+        </dl>
+      }
+
+      @if (view() === 'ready') {
+        <div class="pay-page__actions">
+          <button
+            class="pay-page__provider"
+            type="button"
+            [disabled]="redirecting() !== null"
+            [attr.aria-busy]="redirecting() === 'payme'"
+            (click)="pay('payme')"
+          >
+            <span class="pay-page__provider-text">
+              {{ redirecting() === 'payme' ? c.redirecting : c.payWithPayme }}
+            </span>
+            <!-- Official Payme logo, unmodified (developer.help.paycom.uz → Ресурсы). -->
+            <img
+              class="pay-page__provider-logo"
+              src="payments/payme.svg"
+              width="58"
+              height="20"
+              alt=""
+            />
+          </button>
+          @if (clickEnabled) {
+            <button
+              class="pay-page__provider"
+              type="button"
+              [disabled]="redirecting() !== null"
+              (click)="pay('click')"
+            >
+              <span class="pay-page__provider-text">{{ c.payWithClick }}</span>
+            </button>
+          }
+          @if (problem(); as p) {
+            <p class="pay-page__alert" role="alert">{{ c.checkoutErrors[p] }}</p>
+          }
+          <p class="pay-page__secure">{{ c.secureNote }}</p>
+        </div>
+      }
+
+      @if (view() === 'error') {
+        <button class="pay-page__retry" type="button" (click)="retry()">{{ c.retry }}</button>
+      }
+
+      <footer class="pay-page__help">
+        <p class="pay-page__help-text">
+          {{ c.help }}
+          <a class="pay-page__link" [href]="config.contacts.phoneHref">{{
+            config.contacts.phoneDisplay
+          }}</a>
+        </p>
+        <a class="pay-page__link" [href]="'/' + lang()">{{ c.backToSite }}</a>
+      </footer>
+    </section>
+  </main>
+</div>
