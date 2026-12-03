@@ -86,4 +86,8 @@ npm run dev:functions     # http://localhost:8788/uz
 - [`CLAUDE.md`](CLAUDE.md) — arxitektura qarorlari, papka tuzilmasi, kod uslubi (ingliz tilida)
 - [`docs/IMAGES.md`](docs/IMAGES.md) — mijoz beradigan rasmlar ro‘yxati va almashtirish tartibi
 - [`docs/AUDIT.md`](docs/AUDIT.md) — SEO, accessibility va Lighthouse natijalari
-- [`docs/DEPLOY.md`](docs/DEPLOY.md) — Cloudflare Pages, env o‘zgaruvchilar, custom domen, checklist
+- [`docs/DEPLOY.md`](docs/DEPLOY.md) — Cloudflare Pages, env o‘zgaruvchilar, custom domen, Payme production'ga chiqish, checklist
+- [`docs/PAYMENTS.md`](docs/PAYMENTS.md) — to‘lov tizimi: oqim, endpoint'lar, D1 jadvallari, barcha env, ochiq savollar
+- [`docs/OPERATIONS.md`](docs/OPERATIONS.md) — kundalik ish: D1 so‘rovlari, pulni qaytarish, muammolar
+- [`docs/PAYME-TESTING.md`](docs/PAYME-TESTING.md) — Payme sandbox va Merchant API
+- [`docs/TELEGRAM-BOT.md`](docs/TELEGRAM-BOT.md) — menejerlar boti (`/invoice` va boshqalar)

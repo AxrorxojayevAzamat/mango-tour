@@ -124,7 +124,7 @@ Kalitlar kiritilib, qayta deploy qilingach:
 
 1. Saytda formani to‘ldirib yuboring → «Rahmat! Arizangiz qabul qilindi» chiqishi kerak.
 2. Telegram chatga xabar keladi: ism, telefon, email, yo‘nalish, izoh, sayt tili, Toshkent vaqti.
-3. Kelmasa — 8-bo‘limdagi jadvalga qarang.
+3. Kelmasa — 9-bo‘limdagi jadvalga qarang.
 
 ## 5. O‘z domeningizni ulash (masalan `mango-tour.uz`)
 
@@ -182,12 +182,21 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
    qayta ro‘yxatdan o‘tkazing — `npm run telegram:webhook` (URL `SITE_URL` dan olinadi:
    `https://mango-tour.uz/api/telegram`). Tekshirish: guruhda `/help` javob beradi. Bu qilinmasa,
    Telegram buyruqlarni eski `pages.dev` manziliga yuborishda davom etadi.
+   ⚠️ Bu buyruq Pages panelidagi o‘zgaruvchilarni ko‘rmaydi: `SITE_URL` ni **o‘z kompyuteringizdagi
+   shell yoki `.env`** dan o‘qiydi. Ishga tushirishdan oldin lokal `.env` da ham
+   `SITE_URL=https://mango-tour.uz` qiling, aks holda webhook yana eski manzilga yoziladi.
+   `npm run telegram:webhook -- --info` chiqargan URL'ni tekshiring. `npm run invoice:create` ham
+   havolalarni lokal `SITE_URL` dan yasaydi.
 7. Ixtiyoriy, **faqat 5- va 6-qadamdan keyin**: `mango-tour.pages.dev` ni yangi domenga
    yo‘naltirish — **Bulk Redirects** orqali `mango-tour.pages.dev` → `https://mango-tour.uz`
    (301). ⚠️ Redirect `/api/*` ni ham ushlaydi: Payme va Telegram POST so‘rovlari redirect'dan
    o‘tmaydi, shuning uchun ular hali eski manzilda bo‘lsa, to‘lovlar va bot ishlamay qoladi.
-   Canonical teglar baribir yangi domenni ko‘rsatgani uchun bu qadam majburiy emas.
+   Redirect'da **Preserve path suffix** (va query string) yoqilgan bo‘lsin: shunda mijozlarga
+   oldin yuborilgan `mango-tour.pages.dev/uz/pay/<kod>` havolalari yangi domendagi o‘sha hisobga
+   olib boradi. Bu qadam qilinmasa ham eski havolalar ishlayveradi (`pages.dev` o‘sha saytni
+   ko‘rsatadi). Canonical teglar baribir yangi domenni ko‘rsatgani uchun bu qadam majburiy emas.
 8. Turnstile'dan `mango-tour.pages.dev` hostname'ini faqat 7-qadamdan keyin olib tashlang.
+9. Google Search Console'ga yangi domenni qo‘shing va sitemap yuboring (5.4).
 
 ### 5.4. Google Search Console
 
@@ -208,7 +217,44 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
 | Matn o‘zgartirish | `src/content/uz.ts`, `en.ts`, `ru.ts` — uchala tilda bir xil maydon |
 | Telefon, email, ijtimoiy tarmoqlar | `src/content/site-config.ts` |
 
-## 7. Ishga tushirishdan oldingi checklist
+## 7. Production'ga chiqish (Payme)
+
+Payme sandbox ssenariylari o‘tgandan keyin (`docs/PAYME-TESTING.md`, 5-bo‘lim) kassa haqiqiy
+pulga quyidagi tartibda o‘tkaziladi. Har bir qadam oldingisiga bog‘liq — ketma-ketlikni
+buzmang. Kalitlarni faqat egasi Pages paneliga kiritadi; ular chatga, kodga yoki `.env.example`
+ga yozilmaydi.
+
+1. **`PAYME_KEY`** → kassaning haqiqiy kaliti (**key**, TEST_KEY emas; qayerdan olinishi —
+   `docs/PAYME-TESTING.md` 1.2). Settings → Variables and Secrets → Production, turi **Secret**.
+2. **`PAYME_CHECKOUT_URL`** = `https://checkout.paycom.uz` (Text). `PAYME_MERCHANT_ID` va
+   `PAYME_LOGIN` o‘zgarmaydi.
+3. Ixtiyoriy, tavsiya etiladi: **`PAYME_ALLOWED_IPS`** — Payme'ning 15 ta manzili
+   (`docs/PAYME-TESTING.md`, 2-bo‘lim jadvali).
+4. **Retry deployment** (Deployments → oxirgi production deploy → ⋯). Env o‘zgarishi faqat yangi
+   deploy'da kuchga kiradi (`docs/OPERATIONS.md`, 4-bo‘lim).
+5. Tekshirish: Real-time logs'da `orders WARNING: PAYME_CHECKOUT_URL is the Payme sandbox` qatori
+   endi chiqmasligi kerak (to‘lov sahifasida «Payme orqali to‘lash» bosilganda).
+6. **Haqiqiy sinov to‘lovi — 1 000 so‘m:**
+   - guruhda `/invoice` bilan 1 000 so‘mlik hisob yarating (`docs/TELEGRAM-BOT.md`; 1 000 so‘m —
+     standart minimal summa, `INVOICE_MIN_UZS` o‘zgartirilgan bo‘lsa, shunga moslang);
+   - botdagi havola (`/uz/pay/<kod>`) orqali o‘z kartangiz bilan to‘lang — checkout sahifasi
+     `checkout.paycom.uz` da ochilishi kerak, `test.paycom.uz` da emas;
+   - guruhga «to‘landi» xabari keldi; to‘lov sahifasi «Hisob to‘langan» ko‘rsatadi;
+   - D1 Console: `docs/OPERATIONS.md` 1.1 (`holat = paid`) va 1.4 (`state = 2`).
+7. **Sinov to‘lovini qaytarish:** Payme kabinetida shu to‘lovni qaytaring
+   (`docs/OPERATIONS.md`, 2-bo‘lim). Kutiladigan natija: guruhga «⚠️ … pul qaytarildi» xabari,
+   D1'da hisob `cancelled`, tranzaksiya `state = -2`, log'da
+   `payme CancelTransaction … -> ok state=-2`.
+8. **Payme'ga xabar bering** (kassa bo‘yicha kelishilgan aloqa kanali orqali): sandbox
+   ssenariylari o‘tgani, endpoint URL (`{SITE_URL}/api/payme`) va haqiqiy to‘lov hamda uni
+   qaytarish sinovi muvaffaqiyatli bo‘lgani. Keyingi qadamlarni (kassani tekshirish/faollashtirish)
+   Payme belgilaydi. Agar 6-qadamdagi haqiqiy to‘lov kassa faollashtirilmagani sababli o‘tmasa,
+   avval shu qadamni bajaring, so‘ng 6–7-qadamlarni takrorlang.
+
+Domen keyinroq ulanadigan bo‘lsa, Payme kabinetidagi Endpoint URL'ni 5.3-dagi tartibda
+almashtirish kifoya — kalitlar va `PAYME_CHECKOUT_URL` o‘zgarmaydi.
+
+## 8. Ishga tushirishdan oldingi checklist
 
 - [ ] `src/content/site-config.ts`: telefon (`phoneDisplay` + `phoneHref`), email, Instagram,
       Telegram, WhatsApp havolalari, hero statistikasi (`XXXX+`, `XX`), ommaviy oferta havolasi
@@ -216,7 +262,7 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
 - [ ] Hero va galereya suratlari (`docs/IMAGES.md`), alt matnlar mos
 - [ ] Telegram bot, chat ID, Turnstile kalitlari, KV binding → **Retry deployment**
 - [ ] Haqiqiy sinov arizasi Telegram'ga keldi (uchala tildan bittadan)
-- [ ] Payme production kalit va `PAYME_CHECKOUT_URL=https://checkout.paycom.uz` (log'da `orders WARNING` yo‘q), to‘lov sahifasidan haqiqiy kichik to‘lov
+- [ ] Payme: 7-bo‘limning barcha qadamlari (production kalit, `PAYME_CHECKOUT_URL`, 1 000 so‘mlik haqiqiy to‘lov va uni qaytarish, Payme'ga xabar)
 - [ ] Custom domen → 5.3 dagi barcha qadamlar (`SITE_URL`, Turnstile, Payme endpoint, Telegram webhook)
 - [ ] Telefonda tekshirish: menyu, forma, Telegram/WhatsApp tugmalari, galereya
 - [ ] Lighthouse (mobil) qayta o‘lchash — haqiqiy suratlar bilan (`docs/AUDIT.md`)
@@ -225,7 +271,7 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
 Placeholder telefon/email/ijtimoiy tarmoqlar JSON-LD'ga tushmaydi — haqiqiy qiymat yozilishi bilan
 avtomatik qo‘shiladi.
 
-## 8. Muammolarni hal qilish
+## 9. Muammolarni hal qilish
 
 | Belgi | Sabab | Yechim |
 |---|---|---|
