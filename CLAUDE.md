@@ -1,8 +1,15 @@
-# Mango Tour — landing page
+# Mango Tour — landing + invoice payments
 
-Multilingual (uz / en / ru) single-page landing for the **mango_tour** inbound & outbound travel
-agency (Uzbekistan cities + Central Asia). Goal: collect free-consultation leads.
-**No payments, no "About us" block, no testimonials/reviews block.**
+Multilingual (uz / en / ru) site for the **mango_tour** inbound & outbound travel agency
+(Uzbekistan cities + Central Asia). Two parts:
+
+1. **Landing page** that collects free-consultation leads (form → Telegram).
+2. **Invoice payments**: a manager creates an invoice in the Telegram group (`/invoice`), the
+   customer pays it on the pay page `/{lang}/pay/<code>` via **Payme** (Click later). Overview:
+   `docs/PAYMENTS.md`.
+
+**No "About us" block, no testimonials/reviews block.** No shop/cart: the customer never picks
+an amount — only invoices created by managers are paid.
 
 ## Key decisions
 
@@ -27,6 +34,11 @@ agency (Uzbekistan cities + Central Asia). Goal: collect free-consultation leads
 | Forms → leads | `app-lead-form` (typed Reactive Forms) POSTs JSON to the Pages Function `functions/api/lead.ts` → Telegram bot. Validation rules live ONCE in `src/app/core/lead/lead-rules.ts` (framework-free) and are imported by both the form and the function. Pipeline: origin check → size → JSON → honeypot (`website`, silent fake success) → validation (422 + field codes) → KV rate-limit (5 / 10 min / hashed IP, binding `LEAD_RATE_LIMIT`, soft-fails open) → Turnstile siteverify → Telegram `sendMessage` (HTML, every value escaped, time in Asia/Tashkent). `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_SECRET_KEY` are **server-only**; never import `functions/` or these names from `src/`. |
 | Public build env | `scripts/env.mjs` (runs before build/start/test, reads `.env` locally) writes git-ignored `src/app/core/config/public-env.generated.ts` with ONLY public values: `TURNSTILE_SITE_KEY` (defaults to Cloudflare's always-pass test key), `SITE_URL` and `CLICK_ENABLED` (pay page's Click button, default false). |
 | Pay page ↔ API | `GET /api/orders/<code>` (public view: code, description, amount, status only) and `POST /api/orders/<code>/checkout/payme` (`{lang}` → `{url}`, amount from D1 only) in `functions/lib/orders/handle-orders.ts`; shared contract `core/payments/order-api.ts`. Official Payme logo `public/payments/payme.svg` — Payme's file, unmodified; never redraw it. |
+| Payment flow | Telegram `/invoice` (preview → ✅) → `createOrder` → row in `orders` → pay page `/{lang}/pay/<code>` → `POST /api/orders/<code>/checkout/payme` → Payme checkout → Merchant API `POST /api/payme` (CheckPerform → Create → **Perform**) → order `paid` → message to the managers' group. Refund = cancel in the Payme cabinet → `CancelTransaction` → order `cancelled` + group warning. Details: `docs/PAYMENTS.md`. |
+| Invoice code | Public invoice number `^[A-Z2-7]{8}$` (8 chars of base32, crypto-random, never sequential; `core/payments/order-code.ts`). The Payme account field is **`order_id`** = this code (`{"order_id": "<code>"}`). Both are written into the Payme cash-desk settings — **never change them**. Internal `orders.id` is never shown. |
+| Money | Always an **integer number of tiyin** (1 so'm = 100 tiyin): D1 (`amount_tiyin`), Payme `amount`, internal APIs. So'm only at the edges: parsing a manager's input (`parseUzsAmount`) and display (`formatUzs`) in `core/payments/money.ts`. The browser never sends an amount. |
+| One active payment | An order has at most one payment in flight, for every provider: `orders.payment_lock = '<provider>:<transaction id>'`, taken and released only by conditional UPDATEs (`functions/lib/orders/repository.ts`); backstop unique index `payme_transactions_one_active`. Locked orders are never expired or cancelled underneath the payment. |
+| D1 | Binding `DB` (database `mango-tour`). Schema only via `migrations/d1/NNNN_name.sql`; each file ends by inserting its name into `_migrations`; never edit an applied file — add a new one. `npm run db:migrate` (production) / `db:migrate:local`. SQL in code is always parameterised (`.bind()`). Times are Unix ms. |
 | Cloudflare config | No `wrangler.toml`: env vars, secrets and the KV binding are set in the Pages dashboard (a `wrangler.toml` would make those read-only there). Local: `npm run dev:functions` (wrangler reads `.env`, in-memory KV). |
 | Deploy | Cloudflare Pages: build `npm run build`, output `dist/mango-tour/browser`, functions in `functions/`. |
 | SEO | `SeoService` (applied in `contentResolver`, so prerendered heads are complete): title, description, canonical, hreflang uz/en/ru + x-default, OG, Twitter, JSON-LD `@graph` (WebSite, TravelAgency, FAQPage) from `core/seo/structured-data.ts`. Placeholder contact data is never emitted (`isPlaceholder`). `postbuild` writes `sitemap.xml` + `robots.txt`; `public/404.html` (noindex) is the real 404; `public/_headers` sets security + cache headers. |
@@ -50,7 +62,8 @@ hand-drawn vector mark `src/assets/brand/mango-mark.svg`: `public/brand/logo*.we
 ## Folder structure
 
 ```
-docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklist),
+docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklists),
+                       PAYMENTS.md (payments overview, env, open issues), OPERATIONS.md (SQL, refunds, troubleshooting),
                        PAYME-TESTING.md (sandbox), TELEGRAM-BOT.md (managers' invoice bot)
 functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts, api/telegram.ts, api/orders/[code].ts,
                        api/orders/[code]/checkout/payme.ts (routes) + lib/ (logic, *.test.ts)
@@ -124,8 +137,22 @@ Every stage must end with a clean `npm run build` and `npm test`, then a meaning
 
 ## Workflow agreed with the client
 
-All 7 stages are done (see git log). Further changes: keep the same discipline — build + tests,
-meaningful commit, verify on https://mango-tour.pages.dev. Original staged plan:
-1) skeleton · 2) content model + uz/en/ru content · 3) header, hero, footer · 4) remaining blocks
-· 5) lead form + Pages Function + Telegram · 6) SEO/sitemap/JSON-LD/a11y/perf audit
-· 7) deploy docs. If a requirement is ambiguous, ask — don't guess.
+All stages are done (see git log). Further changes: keep the same discipline — build + tests,
+meaningful commit, verify on https://mango-tour.pages.dev. If a requirement is ambiguous, ask —
+don't guess.
+
+Landing (stages 1–7): 1) skeleton · 2) content model + uz/en/ru content · 3) header, hero,
+footer · 4) remaining blocks · 5) lead form + Pages Function + Telegram · 6) SEO/sitemap/
+JSON-LD/a11y/perf audit · 7) deploy docs.
+
+Payments (stages P1–P6): P1) D1 schema, migrations, orders repository · P2) Payme Merchant API
+`/api/payme` + sandbox scenarios · P3) `npm run invoice:create` · P4) managers' Telegram bot
+(`/invoice` with confirm buttons, `/invoices`, `/cancel`, `/help`) · P5) pay page
+`/{lang}/pay/<code>` + `/api/orders` · P6) docs (`PAYMENTS.md`, `OPERATIONS.md`, production
+checklist in `DEPLOY.md`).
+
+**Migrations rule:** a PR that adds a file to `migrations/d1/` must have that migration applied
+to the **production D1** right before or right after it is merged (`npm run db:migrate`, or the
+D1 console), otherwise the deployed code hits `no such table`. Check with
+`SELECT name FROM _migrations;`. Secrets and keys are entered only in the Pages dashboard by the
+owner — never in code, `.env.example` or chat.
