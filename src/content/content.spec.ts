@@ -187,8 +187,13 @@ describe('site content', () => {
 
   describe('site config', () => {
     it('keeps client data as visible placeholders until the client provides it', () => {
-      expect(SITE_CONFIG.contacts.phoneDisplay).toContain('XX');
       expect(Object.values(SITE_CONFIG.stats).every((v) => v.includes('X'))).toBe(true);
+    });
+
+    it('uses the same phone number for display and tel: links', () => {
+      const digits = SITE_CONFIG.contacts.phoneDisplay.replace(/\D/g, '');
+      expect(SITE_CONFIG.contacts.phoneHref).toBe(`tel:+${digits}`);
+      expect(digits).toMatch(/^998\d{9}$/);
     });
 
     it('has an image for every city, country and gallery item', () => {

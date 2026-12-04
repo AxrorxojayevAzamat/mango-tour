@@ -20,11 +20,11 @@ export const SITE_CONFIG = {
   },
 
   contacts: {
-    /** PLACEHOLDER. Display form. */
-    phoneDisplay: '+998 (XX) XXX-XX-XX',
-    /** PLACEHOLDER. E.164 for `tel:` links. */
-    phoneHref: 'tel:+998000000000',
-    /** PLACEHOLDER. */
+    /** Display form. */
+    phoneDisplay: '+998 (99) 060-14-34',
+    /** E.164 for `tel:` links. */
+    phoneHref: 'tel:+998990601434',
+    /** PLACEHOLDER. Hidden in the footer (and JSON-LD) while it is a placeholder. */
     email: 'info@example.com',
   },
 
@@ -44,6 +44,11 @@ export const SITE_CONFIG = {
     years: 'XX',
     countries: 'XX',
   } satisfies Record<StatId, string>,
+
+  /** Sections switched off for now; their content stays in place — set to `true` to show again. */
+  sections: {
+    gallery: false,
+  },
 
   /** URL of the public offer (ommaviy oferta) document. PLACEHOLDER. */
   offerUrl: '#',

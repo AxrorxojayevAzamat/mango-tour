@@ -36,8 +36,8 @@ describe('buildStructuredData', () => {
     expect(agency['taxID']).toBe('313479851');
     expect(agency['url']).toBe(`${SITE}/en`);
     expect(agency['address']).toEqual(expect.objectContaining({ addressCountry: 'UZ' }));
-    // Phone, e-mail and socials are still placeholders → left out entirely.
-    expect(agency).not.toHaveProperty('telephone');
+    expect(agency['telephone']).toBe('+998990601434');
+    // E-mail and socials are still placeholders → left out entirely.
     expect(agency).not.toHaveProperty('email');
     expect(agency).not.toHaveProperty('sameAs');
   });
