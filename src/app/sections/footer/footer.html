@@ -31,13 +31,15 @@
             {{ config.contacts.phoneDisplay }}
           </a>
         </li>
-        <li class="footer__entry">
-          <app-icon class="footer__icon" name="mail" />
-          <a class="footer__link" [href]="'mailto:' + config.contacts.email">
-            <span class="visually-hidden">{{ c.emailLabel }}:</span>
-            {{ config.contacts.email }}
-          </a>
-        </li>
+        @if (showEmail) {
+          <li class="footer__entry">
+            <app-icon class="footer__icon" name="mail" />
+            <a class="footer__link" [href]="'mailto:' + config.contacts.email">
+              <span class="visually-hidden">{{ c.emailLabel }}:</span>
+              {{ config.contacts.email }}
+            </a>
+          </li>
+        }
       </ul>
     </div>
 

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import type { SiteContent } from '../../../content/content.model';
+import { SITE_CONFIG } from '../../../content/site-config';
 import { Lang } from '../../core/i18n/languages';
 import { Destinations } from '../../sections/destinations/destinations';
 import { Faq } from '../../sections/faq/faq';
@@ -38,6 +39,9 @@ export class HomePage {
   readonly lang = input.required<Lang>();
   /** Bound from `contentResolver`. */
   readonly content = input.required<SiteContent>();
+
+  /** Sections that are switched off for now (e.g. the gallery). */
+  protected readonly sections = SITE_CONFIG.sections;
 
   /** While the mobile menu is open, everything behind it is `inert`. */
   protected readonly menuOpen = signal(false);

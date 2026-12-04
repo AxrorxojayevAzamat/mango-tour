@@ -34,18 +34,20 @@ export class Footer {
   readonly year = input(new Date().getFullYear());
 
   protected readonly navIds = NAV_IDS;
-  /** Photo attributions in page order (hero, cities, countries, gallery). */
+  /** Photo attributions in page order (hero, cities, countries, gallery while it is shown). */
   protected readonly credits = (() => {
     const { hero, cities, countries, gallery } = SITE_CONFIG.images;
-    const bases = [
+    const bases: string[] = [
       hero,
       ...Object.values(cities),
       ...Object.values(countries),
-      ...Object.values(gallery),
+      ...(SITE_CONFIG.sections.gallery ? Object.values(gallery) : []),
     ];
     return bases.flatMap((base) => (IMAGE_CREDITS[base] ? [IMAGE_CREDITS[base]] : []));
   })();
   protected readonly config = SITE_CONFIG;
+  /** The e-mail line stays hidden until a real address replaces the placeholder. */
+  protected readonly showEmail = !isPlaceholder(SITE_CONFIG.contacts.email);
 
   protected readonly copyright = computed(() =>
     fill(this.content().copyright, { year: this.year() }),

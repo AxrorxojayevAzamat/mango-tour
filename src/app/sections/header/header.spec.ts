@@ -30,11 +30,11 @@ describe('Header', () => {
     ]);
   });
 
-  it('shows the phone placeholder as a tel: link', () => {
+  it('shows the phone as a tel: link', () => {
     const { el } = setup();
     const phone = el.querySelector('.header__phone')!;
-    expect(phone.getAttribute('href')).toMatch(/^tel:\+/);
-    expect(phone.textContent).toContain('+998 (XX) XXX-XX-XX');
+    expect(phone.getAttribute('href')).toBe('tel:+998990601434');
+    expect(phone.textContent).toContain('+998 (99) 060-14-34');
   });
 
   it('toggles the mobile menu with correct ARIA and scroll lock', () => {

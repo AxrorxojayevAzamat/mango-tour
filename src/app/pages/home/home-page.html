@@ -27,8 +27,11 @@
   @defer (on immediate; hydrate on viewport) {
     <app-destinations kind="countries" [lang]="lang()" [content]="c.countries" />
   }
-  @defer (on immediate; hydrate on viewport) {
-    <app-gallery [content]="c.gallery" />
+  <!-- Hidden for now: SITE_CONFIG.sections.gallery. -->
+  @if (sections.gallery) {
+    @defer (on immediate; hydrate on viewport) {
+      <app-gallery [content]="c.gallery" />
+    }
   }
   @defer (on immediate; hydrate on viewport) {
     <app-lead-form

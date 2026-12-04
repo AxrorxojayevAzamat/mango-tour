@@ -54,4 +54,13 @@ describe('Footer', () => {
   it('hides the licence line while its number is a placeholder', () => {
     expect(render().textContent).not.toContain('XXXX');
   });
+
+  it('shows the phone and hides the placeholder e-mail', () => {
+    const el = render();
+    const phone = el.querySelector('a[href^="tel:"]')!;
+    expect(phone.getAttribute('href')).toBe('tel:+998990601434');
+    expect(phone.textContent).toContain('+998 (99) 060-14-34');
+    expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(el.textContent).not.toContain('example.com');
+  });
 });
