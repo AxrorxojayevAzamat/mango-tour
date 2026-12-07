@@ -4,6 +4,7 @@ import { AMOUNT, CODE, DAY, T0, createTestOrder, fakeKv } from '../../test/payme
 import {
   CHECKOUT_RATE_LIMIT,
   ORDER_MISS_RATE_LIMIT,
+  handleClickCheckout,
   handleOrderGet,
   handlePaymeCheckout,
   isProductionRequest,
@@ -285,5 +286,41 @@ describe('isProductionRequest', () => {
     expect(isProductionRequest('https://abc.mango-tour.pages.dev/api/x', SITE)).toBe(false);
     expect(isProductionRequest('https://mango-tour.uz/api/x', 'https://mango-tour.uz')).toBe(true);
     expect(isProductionRequest('not a url', SITE)).toBe(false);
+  });
+});
+
+describe('POST /api/orders/<code>/checkout/click', () => {
+  const clickCheckout = (code: string) =>
+    handleClickCheckout(
+      new Request(`${SITE}/api/orders/${code}/checkout/click`, {
+        method: 'POST',
+        headers: { origin: SITE, 'cf-connecting-ip': '203.0.113.5' },
+        body: JSON.stringify({ lang: 'en' }),
+      }),
+      env,
+      deps,
+      code,
+    );
+
+  it('is not_configured until the Click settings exist', async () => {
+    await createTestOrder(d1.db, CODE);
+    const res = await clickCheckout(CODE);
+    expect(res.status).toBe(503);
+    expect(logs.at(-1)).toContain('CLICK_SERVICE_ID missing');
+    expect(logs.at(-1)).not.toContain('PAYME');
+  });
+
+  it('builds the Click link from the amount in D1', async () => {
+    await createTestOrder(d1.db, CODE);
+    env = { ...env, CLICK_SERVICE_ID: '12345', CLICK_MERCHANT_ID: '777', CLICK_SECRET_KEY: 's' };
+    const res = await clickCheckout(CODE);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: true; url: string };
+    const url = new URL(body.url);
+    expect(url.host).toBe('my.click.uz');
+    expect(url.searchParams.get('amount')).toBe((AMOUNT / 100).toFixed(2));
+    expect(url.searchParams.get('transaction_param')).toBe(CODE);
+    expect(url.searchParams.get('return_url')).toBe(`${SITE}/en/pay/${CODE}`);
+    expect(url.searchParams.has('secret')).toBe(false);
   });
 });

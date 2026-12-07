@@ -41,6 +41,9 @@ export const PAY_POLLING = {
   returnWindowMs: 30 * 60 * 1000,
 } as const;
 
+/** Brand names are not translated. */
+const PROVIDER_NAMES: Record<PaymentProvider, string> = { payme: 'Payme', click: 'Click' };
+
 const REQUEST_TIMEOUT_MS = 15_000;
 const STORAGE_PREFIX = 'mango-pay:';
 
@@ -62,7 +65,7 @@ export const PAY_CLICK_ENABLED = new InjectionToken<boolean>('PAY_CLICK_ENABLED'
 /**
  * Invoice pay page `/:lang/pay/:code`. Rendered in the browser only (invoices are created at
  * runtime); data from GET /api/orders/<code>; the checkout link comes from the server
- * (POST /api/orders/<code>/checkout/payme), which takes the amount from the database.
+ * (POST /api/orders/<code>/checkout/<payme|click>), which takes the amount from the database.
  */
 @Component({
   selector: 'app-pay-page',
@@ -106,6 +109,13 @@ export class PayPage {
   protected readonly showDetails = computed(() =>
     ['ready', 'paid', 'cancelled', 'expired'].includes(this.view()),
   );
+  /** "Opening Payme…" / "Opening Click…" while the browser leaves for the checkout. */
+  protected readonly redirectingText = computed(() => {
+    const provider = this.redirecting();
+    return provider
+      ? fill(this.content().pay.redirecting, { provider: PROVIDER_NAMES[provider] })
+      : '';
+  });
   protected readonly switcherPath = computed(() => ['pay', this.orderCode() ?? this.code()]);
 
   private pollTimer: ReturnType<typeof setTimeout> | undefined;

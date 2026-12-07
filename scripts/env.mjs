@@ -17,8 +17,8 @@ export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
 export const DEFAULT_SITE_URL = 'https://mango-tour.pages.dev';
 
 /**
- * CLICK_ENABLED: shows the "Click orqali to‘lash" button on the pay page. Off until the Click
- * integration exists. Accepts true/false/1/0 (case-insensitive); empty = false.
+ * CLICK_ENABLED: shows the "Click orqali to‘lash" button on the pay page. Turn on only after
+ * the Click settings are in place and tested (docs/CLICK.md, 5). Accepts true/false/1/0 (case-insensitive); empty = false.
  */
 export function parseFlag(name, raw) {
   const value = raw?.trim().toLowerCase() ?? '';

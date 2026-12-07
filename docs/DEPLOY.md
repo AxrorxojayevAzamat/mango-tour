@@ -178,6 +178,8 @@ etadi, shuning uchun har bir xizmat yangi manzilga o‘tkazilgunga qadar hech na
    jarayondagi tranzaksiyalar yangi manzil orqali davom etadi. Almashtirgandan keyin
    **Real-time logs** da birinchi `payme …` qatori kelishini kuzating
    (`docs/PAYME-TESTING.md`, 6-bo‘lim). `PAYME_CHECKOUT_URL` o‘zgarmaydi.
+   Click ulangan bo‘lsa, Click kabinetida **Prepare URL** va **Complete URL** ni ham
+   `https://mango-tour.uz/api/click/prepare` / `…/complete` ga almashtiring (`docs/CLICK.md`).
 6. **Telegram webhook** (menejerlar boti, `docs/TELEGRAM-BOT.md`): webhook'ni yangi manzilga
    qayta ro‘yxatdan o‘tkazing — `npm run telegram:webhook` (URL `SITE_URL` dan olinadi:
    `https://mango-tour.uz/api/telegram`). Tekshirish: guruhda `/help` javob beradi. Bu qilinmasa,
@@ -263,6 +265,7 @@ almashtirish kifoya — kalitlar va `PAYME_CHECKOUT_URL` o‘zgarmaydi.
 - [ ] Telegram bot, chat ID, Turnstile kalitlari, KV binding → **Retry deployment**
 - [ ] Haqiqiy sinov arizasi Telegram'ga keldi (uchala tildan bittadan)
 - [ ] Payme: 7-bo‘limning barcha qadamlari (production kalit, `PAYME_CHECKOUT_URL`, 1 000 so‘mlik haqiqiy to‘lov va uni qaytarish, Payme'ga xabar)
+- [ ] Click (agar ulanadigan bo‘lsa): `docs/CLICK.md` 5-bo‘lim (migratsiya `0003`, env, test dasturi, keyin `CLICK_ENABLED=true`)
 - [ ] Custom domen → 5.3 dagi barcha qadamlar (`SITE_URL`, Turnstile, Payme endpoint, Telegram webhook)
 - [ ] Telefonda tekshirish: menyu, forma, Telegram/WhatsApp tugmalari, galereya
 - [ ] Lighthouse (mobil) qayta o‘lchash — haqiqiy suratlar bilan (`docs/AUDIT.md`)

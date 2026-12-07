@@ -74,7 +74,7 @@
             (click)="pay('payme')"
           >
             <span class="pay-page__provider-text">
-              {{ redirecting() === 'payme' ? c.redirecting : c.payWithPayme }}
+              {{ redirecting() === 'payme' ? redirectingText() : c.payWithPayme }}
             </span>
             <!-- Official Payme logo, unmodified (developer.help.paycom.uz → Ресурсы). -->
             <img
@@ -90,9 +90,13 @@
               class="pay-page__provider"
               type="button"
               [disabled]="redirecting() !== null"
+              [attr.aria-busy]="redirecting() === 'click'"
               (click)="pay('click')"
             >
-              <span class="pay-page__provider-text">{{ c.payWithClick }}</span>
+              <!-- Text only: add Click's official logo (unmodified) once we have the file. -->
+              <span class="pay-page__provider-text">
+                {{ redirecting() === 'click' ? redirectingText() : c.payWithClick }}
+              </span>
             </button>
           }
           @if (problem(); as p) {

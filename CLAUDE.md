@@ -5,7 +5,7 @@ Multilingual (uz / en / ru) site for the **mango_tour** inbound & outbound trave
 
 1. **Landing page** that collects free-consultation leads (form → Telegram).
 2. **Invoice payments**: a manager creates an invoice in the Telegram group (`/invoice`), the
-   customer pays it on the pay page `/{lang}/pay/<code>` via **Payme** (Click later). Overview:
+   customer pays it on the pay page `/{lang}/pay/<code>` via **Payme** or **Click** (behind `CLICK_ENABLED`). Overview:
    `docs/PAYMENTS.md`.
 
 **No "About us" block, no testimonials/reviews block.** No shop/cart: the customer never picks
@@ -35,6 +35,7 @@ an amount — only invoices created by managers are paid.
 | Public build env | `scripts/env.mjs` (runs before build/start/test, reads `.env` locally) writes git-ignored `src/app/core/config/public-env.generated.ts` with ONLY public values: `TURNSTILE_SITE_KEY` (defaults to Cloudflare's always-pass test key), `SITE_URL` and `CLICK_ENABLED` (pay page's Click button, default false). |
 | Pay page ↔ API | `GET /api/orders/<code>` (public view: code, description, amount, status only) and `POST /api/orders/<code>/checkout/payme` (`{lang}` → `{url}`, amount from D1 only) in `functions/lib/orders/handle-orders.ts`; shared contract `core/payments/order-api.ts`. Official Payme logo `public/payments/payme.svg` — Payme's file, unmodified; never redraw it. |
 | Payment flow | Telegram `/invoice` (preview → ✅) → `createOrder` → row in `orders` → pay page `/{lang}/pay/<code>` → `POST /api/orders/<code>/checkout/payme` → Payme checkout → Merchant API `POST /api/payme` (CheckPerform → Create → **Perform**) → order `paid` → message to the managers' group. Refund = cancel in the Payme cabinet → `CancelTransaction` → order `cancelled` + group warning. Details: `docs/PAYMENTS.md`. |
+| Click | SHOP API `POST /api/click/prepare` + `/api/click/complete` (`functions/lib/click`, form-encoded, MD5 `sign_string` with `CLICK_SECRET_KEY`), table `click_transactions` (migration `0003`), lock `click:<click_trans_id>`; a Prepare without Complete is released after `CLICK_PREPARE_TTL_MS` (1 h) whenever the order is read. Checkout link `my.click.uz/services/pay` built in `POST /api/orders/<code>/checkout/click`. No refund callback in SHOP API → manual SQL (`docs/OPERATIONS.md` 2.1). Details + unverified guesses: `docs/CLICK.md`. |
 | Invoice code | Public invoice number `^[A-Z2-7]{8}$` (8 chars of base32, crypto-random, never sequential; `core/payments/order-code.ts`). The Payme account field is **`order_id`** = this code (`{"order_id": "<code>"}`). Both are written into the Payme cash-desk settings — **never change them**. Internal `orders.id` is never shown. |
 | Money | Always an **integer number of tiyin** (1 so'm = 100 tiyin): D1 (`amount_tiyin`), Payme `amount`, internal APIs. So'm only at the edges: parsing a manager's input (`parseUzsAmount`) and display (`formatUzs`) in `core/payments/money.ts`. The browser never sends an amount. |
 | One active payment | An order has at most one payment in flight, for every provider: `orders.payment_lock = '<provider>:<transaction id>'`, taken and released only by conditional UPDATEs (`functions/lib/orders/repository.ts`); backstop unique index `payme_transactions_one_active`. Locked orders are never expired or cancelled underneath the payment. |
@@ -64,9 +65,10 @@ hand-drawn vector mark `src/assets/brand/mango-mark.svg`: `public/brand/logo*.we
 ```
 docs/                  brand source, IMAGES.md (photos), AUDIT.md (stage-6 results), DEPLOY.md (Cloudflare, domain, checklists),
                        PAYMENTS.md (payments overview, env, open issues), OPERATIONS.md (SQL, refunds, troubleshooting),
-                       PAYME-TESTING.md (sandbox), TELEGRAM-BOT.md (managers' invoice bot)
-functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts, api/telegram.ts, api/orders/[code].ts,
-                       api/orders/[code]/checkout/payme.ts (routes) + lib/ (logic, *.test.ts)
+                       PAYME-TESTING.md (sandbox), CLICK.md (Click SHOP API), TELEGRAM-BOT.md (managers' invoice bot)
+functions/             Cloudflare Pages Functions: api/lead.ts, api/payme.ts, api/click/{prepare,complete}.ts,
+                       api/telegram.ts, api/orders/[code].ts, api/orders/[code]/checkout/{payme,click}.ts
+                       (routes) + lib/ (logic, *.test.ts); lib/click (Click SHOP API)
                        lib/payme (Merchant API: auth, errors, 6 methods, D1 transactions), see docs/PAYME-TESTING.md
                        lib/orders (provider-agnostic orders + payment lock, pay-page endpoints),
                        lib/telegram-bot (managers' /invoice /invoices /cancel /help webhook), see docs/TELEGRAM-BOT.md

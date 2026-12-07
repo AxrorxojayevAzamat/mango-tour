@@ -366,9 +366,9 @@ export const uz = {
     amount: '{amount} so‘m',
     payWithPayme: 'Payme orqali to‘lash',
     payWithClick: 'Click orqali to‘lash',
-    redirecting: 'Payme sahifasiga o‘tilmoqda…',
+    redirecting: '{provider} sahifasiga o‘tilmoqda…',
     secureNote:
-      'To‘lov Payme’ning himoyalangan sahifasida amalga oshiriladi. Karta ma’lumotlaringiz bizga ko‘rinmaydi.',
+      'To‘lov to‘lov tizimining himoyalangan sahifasida amalga oshiriladi. Karta ma’lumotlaringiz bizga ko‘rinmaydi.',
     loading: 'Hisob ma’lumotlari yuklanmoqda…',
     checking: 'To‘lov tekshirilmoqda. Sahifani yopmang — natija bir necha soniyada chiqadi.',
     checkingTimeout:

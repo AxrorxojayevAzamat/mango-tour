@@ -4,6 +4,7 @@ Bu hujjat loyihaga yangi qo‘shilgan odam uchun: to‘lov tizimi qanday tuzilga
 qiladi va qayerda nima sozlanadi. Batafsil qo‘llanmalar:
 
 - [`PAYME-TESTING.md`](PAYME-TESTING.md) — Payme sandbox'i, Merchant API metodlari va xatolari;
+- [`CLICK.md`](CLICK.md) — Click SHOP API (Prepare/Complete), sozlash va ishga tushirish;
 - [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md) — menejerlar boti (`/invoice`, `/invoices`, `/cancel`, `/help`);
 - [`DEPLOY.md`](DEPLOY.md) — Cloudflare Pages, to‘lov sahifasining statik build bilan ishlashi (1.1),
   «Production'ga chiqish» va «Domen almashtirilganda» checklist'lari;
@@ -90,8 +91,10 @@ Hammasi Cloudflare Pages Functions (`functions/api/…`, mantiq `functions/lib/�
 | `POST /api/lead` | sayt formasi | ariza → Telegram (to‘lovga aloqasi yo‘q) |
 | `POST /api/telegram` | Telegram (webhook) | menejerlar boti: `/invoice`, `/invoices`, `/cancel`, `/help`, tugmalar. `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET` tekshiriladi; har doim tez 200, ish fonda |
 | `POST /api/payme` | Payme | Merchant API (JSON-RPC): `CheckPerformTransaction`, `CreateTransaction`, `PerformTransaction`, `CancelTransaction`, `CheckTransaction`, `GetStatement`. Basic Auth (`Paycom:PAYME_KEY`), ixtiyoriy IP ro‘yxati. Har doim HTTP 200 |
+| `POST /api/click/prepare`, `POST /api/click/complete` | Click | SHOP API: `sign_string` (MD5) imzosi, ixtiyoriy IP ro‘yxati. Har doim HTTP 200 + JSON. Batafsil: [`CLICK.md`](CLICK.md) |
 | `GET /api/orders/<kod>` | to‘lov sahifasi | faqat kod, tavsif, summa (tiyin), holat. Mijoz ismi chiqmaydi |
 | `POST /api/orders/<kod>/checkout/payme` | to‘lov sahifasi | `{lang}` → `{url}`: Payme checkout havolasi (summa D1'dan, qaytish manzili `{SITE_URL}/<til>/pay/<kod>`) |
+| `POST /api/orders/<kod>/checkout/click` | to‘lov sahifasi | `{lang}` → `{url}`: Click havolasi (`my.click.uz/services/pay`, summa D1'dan) |
 | `/<til>/pay/<kod>` (sahifa) | mijoz | to‘lov sahifasi (uz/en/ru), indekslanmaydi |
 
 Rate-limit (KV `LEAD_RATE_LIMIT`, IP xeshi bo‘yicha, KV ishlamasa cheklov o‘chadi):
@@ -102,7 +105,7 @@ Rate-limit (KV `LEAD_RATE_LIMIT`, IP xeshi bo‘yicha, KV ishlamasa cheklov o‘
 | `/api/telegram` | noto‘g‘ri secret: 10 daqiqada 20 ta, keyin IP bloklanadi |
 | `/api/payme` | noto‘g‘ri avtorizatsiya: 10 daqiqada 20 ta (Payme'ning 185.234.113.1–15 manzillari bundan mustasno) |
 | `GET /api/orders/<kod>` | faqat topilmagan kodlar: 10 daqiqada 30 ta |
-| `POST …/checkout/payme` | 10 daqiqada 10 ta |
+| `POST …/checkout/payme`, `…/checkout/click` | 10 daqiqada 10 ta (har biri alohida emas, umumiy) |
 
 ## 4. D1 jadvallari va holatlar
 
@@ -113,8 +116,9 @@ summalar — tiyin.
 | Jadval | Migratsiya | Nima saqlanadi |
 |---|---|---|
 | `_migrations` | `0001_initial` | qo‘llangan migratsiyalar ro‘yxati |
-| `orders` | `0001_initial` | hisoblar (provayderga bog‘liq emas: Payme, keyin Click) |
+| `orders` | `0001_initial` | hisoblar (provayderga bog‘liq emas: Payme va Click) |
 | `payme_transactions` | `0001_initial` | Payme tranzaksiyalari |
+| `click_transactions` | `0003_click_transactions` | Click to‘lovlari: `prepared` → `completed` / `cancelled` ([`CLICK.md`](CLICK.md)) |
 | `invoice_drafts` | `0002_invoice_drafts` | `/invoice` ko‘rinishlari (✅/❌ kutayotgan); 30 kundan eskilari o‘chiriladi |
 
 ### 4.1. `orders.status`
@@ -129,11 +133,13 @@ pending ──(Payme PerformTransaction)──▶ paid ──(pul qaytarildi: Ca
 | Holat | Ma’nosi | To‘lab bo‘ladimi |
 |---|---|---|
 | `pending` | to‘lanmagan. `payment_lock` bo‘sh bo‘lmasa — to‘lov jarayonda | ha (band bo‘lmasa) |
-| `paid` | to‘langan; `paid_via` = `payme`, `paid_at` — vaqti | yo‘q |
+| `paid` | to‘langan; `paid_via` = `payme` yoki `click`, `paid_at` — vaqti | yo‘q |
 | `cancelled` | menejer bekor qilgan yoki pul qaytarilgan (`paid_at` bor bo‘lsa — qaytarilgan) | yo‘q |
 | `expired` | muddati o‘tgan | yo‘q — yangi hisob kerak |
 
-`payment_lock` — `'payme:<Payme tranzaksiya id>'` to‘lov jarayonida, aks holda `NULL`.
+`payment_lock` — `'payme:<Payme tranzaksiya id>'` yoki `'click:<click_trans_id>'` to‘lov
+jarayonida, aks holda `NULL`. Click'ning javobsiz qolgan Prepare'i 1 soatdan keyin o‘zi
+bo‘shatiladi ([`CLICK.md`](CLICK.md), 3).
 
 ### 4.2. `payme_transactions.state` (Payme hujjati, «Типы данных»)
 
@@ -166,7 +172,10 @@ o‘zgarishdan keyin **qayta deploy** shart ([`OPERATIONS.md`](OPERATIONS.md), 4
 | `SITE_URL` | Text | domen ulanganda | build: canonical, sitemap, robots; runtime: bot havolalari, Payme'dan qaytish manzili. Bo‘sh = `https://mango-tour.pages.dev` |
 | `TURNSTILE_SITE_KEY` | Text | ariza formasi uchun | build → brauzer (ochiq kalit). Bo‘sh = Cloudflare test kaliti |
 | `TURNSTILE_SECRET_KEY` | **Secret** | ariza formasi uchun | `/api/lead` |
-| `CLICK_ENABLED` | Text | yo‘q (standart `false`) | build → to‘lov sahifasidagi Click tugmasi. Click integratsiyasigacha qo‘ymang |
+| `CLICK_ENABLED` | Text | yo‘q (standart `false`) | build → to‘lov sahifasidagi Click tugmasi. Click sozlanib, test o‘tgandan keyin yoqing |
+| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID` | Text | Click uchun ha | `/api/click/*`, Click havolasi |
+| `CLICK_SECRET_KEY` | **Secret** | Click uchun ha | `/api/click/*`: `sign_string` tekshiruvi |
+| `CLICK_MERCHANT_USER_ID`, `CLICK_ALLOWED_IPS`, `CLICK_CHECKOUT_URL` | Text | yo‘q | [`CLICK.md`](CLICK.md), 4 |
 | `TELEGRAM_BOT_TOKEN` | **Secret** | ha | `/api/lead`, `/api/telegram`, `/api/payme` (guruhga xabar) |
 | `TELEGRAM_CHAT_ID` | Text | ha | arizalar, bot buyruqlari qabul qilinadigan va to‘lov xabarlari boradigan guruh |
 | `TELEGRAM_WEBHOOK_SECRET` | **Secret** | bot uchun ha | `/api/telegram`: webhook so‘rovini tekshirish (`npm run telegram:webhook` bilan bir xil) |
@@ -186,7 +195,7 @@ o‘zgarishdan keyin **qayta deploy** shart ([`OPERATIONS.md`](OPERATIONS.md), 4
 
 | Nomi | Turi | Qayerda |
 |---|---|---|
-| `DB` | D1 → `mango-tour` | `/api/payme`, `/api/telegram`, `/api/orders` |
+| `DB` | D1 → `mango-tour` | `/api/payme`, `/api/click/*`, `/api/telegram`, `/api/orders` |
 | `LEAD_RATE_LIMIT` | KV namespace | barcha rate-limit'lar (3-bo‘lim) |
 
 **Faqat kompyuteringizda** (shell yoki git'ga tushmaydigan `.env`; Pages'ga kiritilmaydi):
@@ -203,6 +212,7 @@ qo‘yilmaydi.
 | Umumiy qoidalar (brauzer + server) | `src/app/core/payments/`: `order-code.ts`, `money.ts`, `order-status.ts`, `order-api.ts` |
 | Hisoblar | `functions/lib/orders/`: `repository.ts` (D1, band qilish), `config.ts` (`INVOICE_*`), `handle-orders.ts` (`/api/orders`) |
 | Payme | `functions/lib/payme/`: `handle-payme.ts`, `merchant-api.ts` (6 metod), `transactions.ts`, `auth.ts`, `checkout.ts`, `fiscal.ts`, `notify.ts` |
+| Click | `functions/lib/click/`: `handle-click.ts` (Prepare/Complete), `protocol.ts` (maydonlar, imzo, xato kodlari), `transactions.ts`, `config.ts` (env, havola), `md5.ts` |
 | Bot | `functions/lib/telegram-bot/` |
 | To‘lov sahifasi | `src/app/pages/pay/` |
 | CLI | `scripts/invoice-create.mts`, `scripts/telegram-webhook.mts`, `scripts/d1-migrate.mjs` |
@@ -217,8 +227,9 @@ qo‘yilmaydi.
 - **Mijoz tasdiqlashi kerak:** `INVOICE_TTL_DAYS` (hozir 3 kun), summa chegaralari
   `INVOICE_MIN_UZS` / `INVOICE_MAX_UZS` (1 000 – 100 000 000 so‘m) va `INVOICE_ADMIN_IDS` (hozir
   guruhning istalgan a’zosi hisob yarata oladi).
-- **Click integratsiyasi** — hali yo‘q. Tayyor joylar: `orders` provayderga bog‘liq emas
-  (`paid_via` `click` ni qabul qiladi, band qilish umumiy), to‘lov sahifasida `CLICK_ENABLED`
-  bayrog‘i ortida tugma. Click endpoint'i va `POST /api/orders/<kod>/checkout/click` yozilmagan.
+- **Click** — birinchi versiya yozilgan ([`CLICK.md`](CLICK.md)), lekin hali Click test dasturi
+  bilan tekshirilmagan; xato kodlari jadvali, 1 soatlik Prepare timeout'i va kech kelgan
+  Complete'ga `-9` javobi TAXMIN. Qaytarish avtomatik emas (SHOP API'da chaqiruv yo‘q). Rasmiy
+  Click logotipi yo‘q — tugma hozircha faqat matn.
 - **Ariza formasi uchun Turnstile kalitlari** (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`)
   production'ga hali qo‘yilmagan — forma hozir Cloudflare'ning test kaliti bilan ishlaydi.

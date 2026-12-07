@@ -191,7 +191,7 @@ export function cancelMessage(result: CancelOrderResult, typedCode: string): str
     case 'not_found':
       return `❗ Hisob topilmadi: ${code}.`;
     case 'paid':
-      return `❗ Hisob ${code} allaqachon to‘langan — bekor qilib bo‘lmaydi. Pulni qaytarish Payme kabineti orqali.`;
+      return `❗ Hisob ${code} allaqachon to‘langan — bekor qilib bo‘lmaydi. Pulni qaytarish Payme yoki Click kabineti orqali.`;
     case 'cancelled':
       return `ℹ️ Hisob ${code} allaqachon bekor qilingan.`;
     case 'expired':

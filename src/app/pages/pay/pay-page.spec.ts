@@ -111,6 +111,23 @@ describe('PayPage', () => {
     expect(text()).toContain('Pay with Click');
   });
 
+  it('leaves for Click through POST …/checkout/click', async () => {
+    const url = 'https://my.click.uz/services/pay?service_id=1';
+    const fetch = mockApi((_requestUrl, init) =>
+      init?.method === 'POST' ? { status: 200, body: { ok: true, url } } : orderReply(),
+    );
+    const { fixture, navigate, el } = await setup({ lang: 'uz', clickEnabled: true });
+    const click = [...el.querySelectorAll<HTMLButtonElement>('.pay-page__provider')].find((b) =>
+      b.textContent!.includes('Click orqali to‘lash'),
+    )!;
+    click.click();
+    fixture.detectChanges();
+    expect(click.textContent).toContain('Click sahifasiga o‘tilmoqda…');
+    await settle(fixture);
+    expect(fetch.mock.calls.at(-1)![0]).toBe(`/api/orders/${CODE}/checkout/click`);
+    expect(navigate).toHaveBeenCalledWith(url);
+  });
+
   it('hides the description row when the invoice has none', async () => {
     mockApi(() => orderReply({ description: '' }));
     const { text } = await setup({ lang: 'en' });

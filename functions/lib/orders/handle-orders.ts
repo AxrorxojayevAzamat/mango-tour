@@ -2,6 +2,7 @@
 //
 //   GET  /api/orders/<code>                 → code, description, amount, status — nothing else
 //   POST /api/orders/<code>/checkout/payme  → { url } of the Payme checkout for this invoice
+//   POST /api/orders/<code>/checkout/click  → { url } of the Click checkout for this invoice
 //
 // The checkout link is built HERE from the amount stored in D1; the browser only says which
 // language the customer reads. Return URL: {SITE_URL}/<lang>/pay/<code>.
@@ -21,6 +22,7 @@ import type {
 import {
   buildPaymeCheckoutUrl,
   payPageUrl,
+  type CheckoutLang,
   readCheckoutConfig,
   type CheckoutEnv,
 } from '../payme/checkout';
@@ -30,10 +32,14 @@ import {
   takeRateLimitSlot,
   type RateLimitRule,
 } from '../rate-limit';
+import { buildClickCheckoutUrl, readClickConfig } from '../click/config';
+import type { ClickEnv } from '../env';
+import type { PaymentProvider } from '../../../src/app/core/payments/order-status';
 import { siteUrlFrom, type SiteEnv } from '../site-url';
 import { findOrderByCode, isPayable, type Order } from './repository';
 
 export type OrdersFunctionEnv = CheckoutEnv &
+  ClickEnv &
   SiteEnv & {
     DB?: D1Database;
     LEAD_RATE_LIMIT?: KVNamespace;
@@ -61,8 +67,7 @@ export const CHECKOUT_RATE_LIMIT: RateLimitRule = {
 /** `{"lang":"ru"}` — anything bigger is not our page. */
 export const MAX_CHECKOUT_BODY_BYTES = 1024;
 
-const CHECKOUT_LANGS = ['uz', 'en', 'ru'] as const;
-type CheckoutLang = (typeof CHECKOUT_LANGS)[number];
+const CHECKOUT_LANGS = ['uz', 'en', 'ru'] as const satisfies readonly CheckoutLang[];
 
 const STATUS: Record<CheckoutApiError, number> = {
   method_not_allowed: 405,
@@ -167,7 +172,7 @@ export async function handleOrderGet(
   }
 }
 
-// ------------------------------------------------------------------ POST …/checkout/payme
+// ------------------------------------------------------------------ POST …/checkout/<provider>
 
 /** The production site is the SITE_URL host; preview deployments (<hash>.….pages.dev) are not. */
 export const isProductionRequest = (requestUrl: string, siteUrl: string): boolean => {
@@ -189,7 +194,87 @@ function readLang(raw: string): CheckoutLang | null {
   }
 }
 
-export async function handlePaymeCheckout(
+/** Builds the provider's checkout link for an order that may be paid now. */
+type LinkBuilder = (order: Order, lang: CheckoutLang, returnUrl: string) => string;
+
+/** Provider configuration problems (names only, never values), or the link builder. */
+function checkoutLinkFor(
+  provider: PaymentProvider,
+  env: OrdersFunctionEnv,
+  request: Request,
+  deps: OrdersDeps,
+): { ok: true; build: LinkBuilder; note: string } | { ok: false; problems: string[] } {
+  if (provider === 'click') {
+    const click = readClickConfig(env);
+    if (!click.ok) {
+      return {
+        ok: false,
+        problems: [
+          ...click.missing.map((name) => `${name} missing`),
+          ...click.invalid.map((name) => `${name} invalid`),
+        ],
+      };
+    }
+    return {
+      ok: true,
+      note: '',
+      build: (order, _lang, returnUrl) =>
+        buildClickCheckoutUrl(click.config, {
+          orderCode: order.code,
+          amountTiyin: order.amountTiyin,
+          returnUrl,
+        }),
+    };
+  }
+
+  const checkout = readCheckoutConfig(env);
+  if (!checkout.ok) {
+    return {
+      ok: false,
+      problems: [
+        ...checkout.missing.map((name) => `${name} missing`),
+        ...checkout.invalid.map((name) => `${name} invalid`),
+      ],
+    };
+  }
+  return {
+    ok: true,
+    note: checkout.config.isTest ? ' (sandbox)' : '',
+    build: (order, lang, returnUrl) => {
+      const siteUrl = siteUrlFrom(env);
+      if (checkout.config.isTest && isProductionRequest(request.url, siteUrl)) {
+        deps.log(
+          'orders WARNING: PAYME_CHECKOUT_URL is the Payme sandbox (test.paycom.uz) on the ' +
+            `production site ${siteUrl} — customers cannot really pay. Set ` +
+            'https://checkout.paycom.uz and the production PAYME_KEY when the cash desk goes live.',
+        );
+      }
+      return buildPaymeCheckoutUrl(checkout.config, {
+        orderCode: order.code,
+        amountTiyin: order.amountTiyin,
+        lang,
+        returnUrl,
+      });
+    },
+  };
+}
+
+export const handlePaymeCheckout = (
+  request: Request,
+  env: OrdersFunctionEnv,
+  deps: OrdersDeps,
+  rawCode: unknown,
+): Promise<Response> => handleCheckout('payme', request, env, deps, rawCode);
+
+export const handleClickCheckout = (
+  request: Request,
+  env: OrdersFunctionEnv,
+  deps: OrdersDeps,
+  rawCode: unknown,
+): Promise<Response> => handleCheckout('click', request, env, deps, rawCode);
+
+export async function handleCheckout(
+  provider: PaymentProvider,
   request: Request,
   env: OrdersFunctionEnv,
   deps: OrdersDeps,
@@ -199,7 +284,9 @@ export async function handlePaymeCheckout(
     return json({ ok: false, error: 'method_not_allowed' }, 405, 'POST');
   }
   const log = (outcome: string) =>
-    deps.log(`orders checkout payme order=${normalizeOrderCode(rawCode) ?? '-'} -> ${outcome}`);
+    deps.log(
+      `orders checkout ${provider} order=${normalizeOrderCode(rawCode) ?? '-'} -> ${outcome}`,
+    );
 
   // Browsers send Origin on POST: only our own pages may ask for checkout links.
   const origin = request.headers.get('origin');
@@ -214,15 +301,9 @@ export async function handlePaymeCheckout(
   const lang = raw.length <= MAX_CHECKOUT_BODY_BYTES ? readLang(raw) : null;
   if (!lang) return fail('bad_request');
 
-  const checkout = readCheckoutConfig(env);
-  if (!checkout.ok || !env.DB) {
-    const problems = checkout.ok
-      ? ['DB binding missing']
-      : [
-          ...checkout.missing.map((name) => `${name} missing`),
-          ...checkout.invalid.map((name) => `${name} invalid`),
-          ...(env.DB ? [] : ['DB binding missing']),
-        ];
+  const link = checkoutLinkFor(provider, env, request, deps);
+  if (!link.ok || !env.DB) {
+    const problems = [...(link.ok ? [] : link.problems), ...(env.DB ? [] : ['DB binding missing'])];
     log(`not_configured (${problems.join(', ')})`);
     return fail('not_configured');
   }
@@ -266,20 +347,7 @@ export async function handlePaymeCheckout(
     return fail('not_payable', { status: 'expired' });
   }
 
-  const siteUrl = siteUrlFrom(env);
-  const url = buildPaymeCheckoutUrl(checkout.config, {
-    orderCode: order.code,
-    amountTiyin: order.amountTiyin,
-    lang,
-    returnUrl: payPageUrl(siteUrl, lang, order.code),
-  });
-  if (checkout.config.isTest && isProductionRequest(request.url, siteUrl)) {
-    deps.log(
-      'orders WARNING: PAYME_CHECKOUT_URL is the Payme sandbox (test.paycom.uz) on the production ' +
-        `site ${siteUrl} — customers cannot really pay. Set https://checkout.paycom.uz and the ` +
-        'production PAYME_KEY when the cash desk goes live.',
-    );
-  }
-  log(`ok lang=${lang}${checkout.config.isTest ? ' (sandbox)' : ''}`);
+  const url = link.build(order, lang, payPageUrl(siteUrlFrom(env), lang, order.code));
+  log(`ok lang=${lang}${link.note}`);
   return json({ ok: true, url });
 }

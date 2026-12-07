@@ -364,8 +364,9 @@ export const en = {
     amount: '{amount} UZS',
     payWithPayme: 'Pay with Payme',
     payWithClick: 'Pay with Click',
-    redirecting: 'Opening Payme…',
-    secureNote: 'Payment takes place on Payme’s secure page. We never see your card details.',
+    redirecting: 'Opening {provider}…',
+    secureNote:
+      'Payment takes place on the payment system’s secure page. We never see your card details.',
     loading: 'Loading the invoice…',
     checking: 'Checking your payment. Please keep this page open — it takes a few seconds.',
     checkingTimeout:
