@@ -76,6 +76,18 @@ Click kabinetida: **Prepare URL** = `{SITE_URL}/api/click/prepare`, **Complete U
    aniqlang.
 4. `CLICK_ENABLED=true` → Retry deployment. 1 000 so‘mlik haqiqiy to‘lov bilan tekshiring.
 
+Click texnik guruhi talablari (2026-yil noyabr):
+
+- Kabinet: merchant.click.uz → «Сервисы» → qalam belgisi («Действие») → tekshiruv (Prepare) va
+  natija (Complete) URL'lari, keyin guruhga yozish — servisni Click o‘zi yoqadi.
+- To‘lovni boshlash usuli: **to‘lov tugmasi/havolasi** (`my.click.uz`) — shuni Click'ga ayting.
+- Server TAS-IX'dan tashqarida bo‘lsa, birinchi haqiqiy to‘lovdan oldin IP, domen va port
+  whitelist'ga beriladi, IP statik bo‘lishi kerak. Cloudflare Pages'ning bitta statik IP'si yo‘q:
+  Click'ga domen (`mango-tour.pages.dev`, keyin `mango-tour.uz`) va port 443 ni bering, IP
+  talab qilinsa, Cloudflare'da ekanimizni aytib, yechimni so‘rang.
+- Fiskalizatsiya 1 tadan ortiq IKPU bo‘lsa majburiy (docs.click.uz/merchant-api/fiscalization);
+  bu versiyada yo‘q.
+
 ## 6. Pulni qaytarish
 
 SHOP API'da qaytarish haqida chaqiruv **yo‘q**: Click kabinetida qaytarilgan to‘lov bizga
