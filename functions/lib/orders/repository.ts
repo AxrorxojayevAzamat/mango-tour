@@ -1,4 +1,4 @@
-// Orders: provider-agnostic persistence in D1. Payme (and later Click) only ever change an
+// Orders: provider-agnostic persistence in D1. Payme and Click only ever change an
 // order through the statements below, so the lifecycle rules live in one place.
 //
 // Concurrency model: every state change is ONE conditional UPDATE whose WHERE clause states
@@ -9,6 +9,7 @@
 import { normalizeOrderCode, orderCodeFromBytes } from '../../../src/app/core/payments/order-code';
 import type { OrderStatus, PaymentProvider } from '../../../src/app/core/payments/order-status';
 import { cleanText } from '../../../src/app/core/lead/lead-rules';
+import { CLICK_PREPARE_TTL_MS } from '../click/config';
 import { ORDER_TEXT_LIMITS, type InvoiceConfig } from './config';
 
 export interface Order {
@@ -206,12 +207,37 @@ export function expireOrderStatement(db: D1Database, code: string, now: number) 
     .bind(code, now);
 }
 
+/**
+ * Click has no "transaction timed out" callback: a payment that was prepared but never
+ * completed would hold the order's lock forever. Before an order is read, such payments
+ * (older than CLICK_PREPARE_TTL_MS) are cancelled and their locks released — in this order,
+ * inside the caller's batch, so the expiry that follows can see the freed order.
+ */
+export function releaseStaleClickPaymentsStatements(db: D1Database, now: number) {
+  const cutoff = now - CLICK_PREPARE_TTL_MS;
+  return [
+    db
+      .prepare(
+        'UPDATE orders SET payment_lock = NULL WHERE payment_lock IN (' +
+          "SELECT 'click:' || click_trans_id FROM click_transactions " +
+          "WHERE state = 'prepared' AND prepare_time <= ?)",
+      )
+      .bind(cutoff),
+    db
+      .prepare(
+        "UPDATE click_transactions SET state = 'cancelled', cancel_time = ? " +
+          "WHERE state = 'prepared' AND prepare_time <= ?",
+      )
+      .bind(now, cutoff),
+  ];
+}
+
 export async function expireStaleOrders(db: D1Database, now: number): Promise<number> {
-  const result = await db
-    .prepare(`UPDATE orders SET status = 'expired' WHERE ${EXPIRE_WHERE}`)
-    .bind(now)
-    .run();
-  return result.meta.changes ?? 0;
+  const results = await db.batch([
+    ...releaseStaleClickPaymentsStatements(db, now),
+    db.prepare(`UPDATE orders SET status = 'expired' WHERE ${EXPIRE_WHERE}`).bind(now),
+  ]);
+  return results[results.length - 1].meta.changes ?? 0;
 }
 
 /** Looks an order up by its public code (raw input is normalised; invalid → null). */
@@ -222,11 +248,12 @@ export async function findOrderByCode(
 ): Promise<Order | null> {
   const code = normalizeOrderCode(rawCode);
   if (!code) return null;
-  const [, select] = await db.batch<OrderRow>([
+  const results = await db.batch<OrderRow>([
+    ...releaseStaleClickPaymentsStatements(db, now),
     expireOrderStatement(db, code, now),
     db.prepare('SELECT * FROM orders WHERE code = ?').bind(code),
   ]);
-  const row = select.results[0];
+  const row = results[results.length - 1].results[0];
   return row ? rowToOrder(row) : null;
 }
 
@@ -265,7 +292,8 @@ export async function cancelPendingOrder(
 ): Promise<CancelOrderResult> {
   const code = normalizeOrderCode(rawCode);
   if (!code) return { ok: false, reason: 'not_found' };
-  const [, update] = await db.batch<OrderRow>([
+  const results = await db.batch<OrderRow>([
+    ...releaseStaleClickPaymentsStatements(db, now),
     expireOrderStatement(db, code, now),
     db
       .prepare(
@@ -274,7 +302,7 @@ export async function cancelPendingOrder(
       )
       .bind(now, code),
   ]);
-  const row = update.results[0];
+  const row = results[results.length - 1].results[0];
   if (row) return { ok: true, order: rowToOrder(row) };
 
   const order = await findOrderByCode(db, code, now);

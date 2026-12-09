@@ -113,6 +113,26 @@ yo‘q, botdagi `/cancel` to‘langan hisobni bekor qilmaydi.
 
 Qisman qaytarish tizimda hisobga olinmagan (bitta tranzaksiya = butun hisob summasi).
 
+### 2.1. Click to‘lovini qaytarish
+
+Click SHOP API qaytarish haqida bizga xabar **bermaydi**. Click kabinetida pulni qaytargandan
+keyin hisobni D1 Console'da qo‘lda bekor qiling (kodni almashtiring):
+
+```sql
+UPDATE orders SET status = 'cancelled', cancelled_at = strftime('%s','now') * 1000
+WHERE code = 'ABCD2345' AND status = 'paid' AND paid_via = 'click';
+```
+
+Guruhga xabar avtomatik ketmaydi — menejerlarga o‘zingiz yozing. Bitta hisobning Click
+to‘lovlari:
+
+```sql
+SELECT t.id, t.click_trans_id, t.click_paydoc_id, t.state, t.click_error,
+       datetime(t.prepare_time / 1000, 'unixepoch', '+5 hours') AS prepare_toshkent
+FROM click_transactions t JOIN orders o ON o.id = t.order_id
+WHERE o.code = 'ABCD2345' ORDER BY t.id;
+```
+
 ## 3. Muammolar va yechimlar
 
 ### 3.1. Bot javob bermayapti

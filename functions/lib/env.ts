@@ -40,3 +40,19 @@ export interface PaymeEnv {
   /** Checkout origin: https://test.paycom.uz (sandbox) or https://checkout.paycom.uz. */
   PAYME_CHECKOUT_URL?: string;
 }
+
+/** Click (SHOP API). Values live ONLY in Cloudflare Pages → Variables and Secrets. */
+export interface ClickEnv {
+  /** Service id from the Click merchant cabinet (checkout link + every request's service_id). */
+  CLICK_SERVICE_ID?: string;
+  /** Merchant id from the Click merchant cabinet (checkout link). */
+  CLICK_MERCHANT_ID?: string;
+  /** Secret key of the service (secret) — checks sign_string. */
+  CLICK_SECRET_KEY?: string;
+  /** Optional merchant_user_id for the checkout link. */
+  CLICK_MERCHANT_USER_ID?: string;
+  /** Comma-separated IPs allowed to call /api/click/*; empty = no IP check. */
+  CLICK_ALLOWED_IPS?: string;
+  /** Checkout page; default https://my.click.uz/services/pay. */
+  CLICK_CHECKOUT_URL?: string;
+}

@@ -95,11 +95,22 @@ describe('site content', () => {
           [content.footer.copyright, ['year']],
           [content.pay.title, ['code']],
           [content.pay.amount, ['amount']],
+          [content.pay.redirecting, ['provider']],
         ];
         for (const [template, names] of required) {
           expect(sorted(placeholdersOf(template)), template).toEqual(sorted(names));
         }
-        const known = new Set(['name', 'current', 'total', 'min', 'max', 'year', 'code', 'amount']);
+        const known = new Set([
+          'name',
+          'current',
+          'total',
+          'min',
+          'max',
+          'year',
+          'code',
+          'amount',
+          'provider',
+        ]);
         for (const [path, value] of strings(content)) {
           for (const name of placeholdersOf(value)) {
             expect(known.has(name), `${path}: {${name}}`).toBe(true);

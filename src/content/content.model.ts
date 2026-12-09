@@ -203,10 +203,11 @@ export interface PayPageContent {
   readonly amount: string;
   readonly payWithPayme: string;
   readonly payWithClick: string;
+  /** Button text while leaving for the checkout. Must contain `{provider}` (Payme / Click). */
   readonly redirecting: string;
   readonly secureNote: string;
   readonly loading: string;
-  /** Shown while the page polls the status after the customer came back from Payme. */
+  /** Shown while the page polls the status after the customer came back from Payme or Click. */
   readonly checking: string;
   readonly checkingTimeout: string;
   readonly states: {

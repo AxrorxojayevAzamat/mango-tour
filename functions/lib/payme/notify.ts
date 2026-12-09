@@ -1,4 +1,5 @@
-// Messages to the managers' Telegram group about Payme payments (Uzbek, HTML, values escaped).
+// Messages to the managers' Telegram group about payments (Uzbek, HTML, values escaped).
+// formatPaidMessage is shared with Click (functions/lib/click/handle-click.ts).
 import { formatUzs } from '../../../src/app/core/payments/money';
 import type { Order } from '../orders/repository';
 import { escapeHtml } from '../telegram';
@@ -6,10 +7,10 @@ import { escapeHtml } from '../telegram';
 const amount = (order: Order) => `${formatUzs(order.amountTiyin)} so‘m`;
 
 /** "✅ Hisob №ABCD2345 to‘landi — 4 500 000 so‘m, Aliyev, Payme orqali" */
-export function formatPaidMessage(order: Order): string {
+export function formatPaidMessage(order: Order, via: 'Payme' | 'Click' = 'Payme'): string {
   return (
     `✅ Hisob №<b>${escapeHtml(order.code)}</b> to‘landi — ${amount(order)}, ` +
-    `${escapeHtml(order.customerName)}, Payme orqali`
+    `${escapeHtml(order.customerName)}, ${via} orqali`
   );
 }
 
