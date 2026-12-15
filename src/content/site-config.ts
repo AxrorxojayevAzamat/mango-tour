@@ -17,6 +17,20 @@ export const SITE_CONFIG = {
       region: 'Toshkent viloyati',
       country: 'UZ',
     },
+    /**
+     * Company director, shown in the footer's company-details block (payment providers ask for
+     * it). The name is a proper name and stays in Latin script in every language.
+     * TO CONFIRM: the client's note spelt the surname «Jabborberberganova»; the e-mail address
+     * suggests «Jabborberganova», which is used here until the client confirms.
+     */
+    director: {
+      name: 'Jabborberganova Erkinoy Omonboy qizi',
+      email: 'jabborberganovaerkinoy@gmail.com',
+      phones: [
+        { display: '+998 (20) 004-08-00', href: 'tel:+998200040800' },
+        { display: '+998 (99) 060-14-34', href: 'tel:+998990601434' },
+      ],
+    },
   },
 
   contacts: {

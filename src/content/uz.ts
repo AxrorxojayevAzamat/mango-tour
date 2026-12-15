@@ -348,6 +348,7 @@ export const uz = {
       'STIR: 313 479 851',
       'Turoperator litsenziyasi: № XXXX',
     ],
+    directorLabel: 'Direktor',
     offerLink: 'Ommaviy oferta',
     photoCredits: 'Foto mualliflari va litsenziyalar',
     copyright: '© {year} mango_tour. Barcha huquqlar himoyalangan.',

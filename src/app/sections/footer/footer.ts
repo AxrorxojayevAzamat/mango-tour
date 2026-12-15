@@ -46,6 +46,7 @@ export class Footer {
     return bases.flatMap((base) => (IMAGE_CREDITS[base] ? [IMAGE_CREDITS[base]] : []));
   })();
   protected readonly config = SITE_CONFIG;
+  protected readonly director = SITE_CONFIG.company.director;
   /** The e-mail line stays hidden until a real address replaces the placeholder. */
   protected readonly showEmail = !isPlaceholder(SITE_CONFIG.contacts.email);
 
