@@ -338,6 +338,7 @@ export const ru = {
     emailLabel: 'Email',
     companyTitle: 'Реквизиты',
     companyDetails: ['ООО «MANGOTOUR TRAVEL»', 'ИНН: 313 479 851', 'Лицензия туроператора: № XXXX'],
+    directorLabel: 'Директор',
     offerLink: 'Публичная оферта',
     photoCredits: 'Авторы фото и лицензии',
     copyright: '© {year} mango_tour. Все права защищены.',

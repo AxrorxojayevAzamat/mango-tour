@@ -47,7 +47,11 @@ describe('Footer', () => {
   it('shows company details and the public offer placeholder', () => {
     const el = render();
     const details = [...el.querySelectorAll('.footer__detail')].map((li) => li.textContent);
-    expect(details).toEqual(['“MANGOTOUR TRAVEL” LLC', 'TIN: 313 479 851']);
+    expect(details).toEqual([
+      '“MANGOTOUR TRAVEL” LLC',
+      'TIN: 313 479 851',
+      'Director: Jabborberganova Erkinoy Omonboy qizi',
+    ]);
     expect(el.textContent).toContain(en.footer.offerLink);
   });
 
@@ -60,7 +64,18 @@ describe('Footer', () => {
     const phone = el.querySelector('a[href^="tel:"]')!;
     expect(phone.getAttribute('href')).toBe('tel:+998990601434');
     expect(phone.textContent).toContain('+998 (99) 060-14-34');
-    expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(el.querySelector('a[href="mailto:info@example.com"]')).toBeNull();
     expect(el.textContent).not.toContain('example.com');
+  });
+
+  it('shows the director with phones and e-mail in the company details', () => {
+    const el = render();
+    const details = [...el.querySelectorAll('.footer__detail')].map((li) => li.textContent);
+    expect(details).toContain('Director: Jabborberganova Erkinoy Omonboy qizi');
+    const tel = [...el.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href'));
+    expect(tel).toContain('tel:+998200040800');
+    const mail = el.querySelector('a[href^="mailto:"]')!;
+    expect(mail.getAttribute('href')).toBe('mailto:jabborberganovaerkinoy@gmail.com');
+    expect(mail.textContent).toContain('jabborberganovaerkinoy@gmail.com');
   });
 });

@@ -101,6 +101,11 @@
   }
 }
 
+/* Long addresses (the director's e-mail) must not overflow a narrow column. */
+.footer__link--wrap {
+  overflow-wrap: anywhere;
+}
+
 .footer__link--offer {
   color: var(--color-text);
   text-decoration: underline;

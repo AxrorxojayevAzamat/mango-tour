@@ -346,6 +346,7 @@ export const en = {
       'TIN: 313 479 851',
       'Tour operator licence: No. XXXX',
     ],
+    directorLabel: 'Director',
     offerLink: 'Public offer',
     photoCredits: 'Photo credits and licences',
     copyright: '© {year} mango_tour. All rights reserved.',

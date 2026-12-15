@@ -78,6 +78,23 @@
         @for (line of companyDetails(); track $index) {
           <li class="footer__detail">{{ line }}</li>
         }
+        <li class="footer__detail">{{ c.directorLabel }}: {{ director.name }}</li>
+        @for (phone of director.phones; track phone.href) {
+          <li class="footer__entry">
+            <app-icon class="footer__icon" name="phone" />
+            <a class="footer__link" [href]="phone.href">
+              <span class="visually-hidden">{{ c.directorLabel }}, {{ c.phoneLabel }}:</span>
+              {{ phone.display }}
+            </a>
+          </li>
+        }
+        <li class="footer__entry">
+          <app-icon class="footer__icon" name="mail" />
+          <a class="footer__link footer__link--wrap" [href]="'mailto:' + director.email">
+            <span class="visually-hidden">{{ c.directorLabel }}, {{ c.emailLabel }}:</span>
+            {{ director.email }}
+          </a>
+        </li>
       </ul>
       <a class="footer__link footer__link--offer" [href]="config.offerUrl">
         <app-icon class="footer__icon" name="document" />
