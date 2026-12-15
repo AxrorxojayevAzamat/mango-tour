@@ -19,9 +19,8 @@ export const SITE_CONFIG = {
     },
     /**
      * Company director, shown in the footer's company-details block (payment providers ask for
-     * it). The name is a proper name and stays in Latin script in every language.
-     * TO CONFIRM: the client's note spelt the surname «Jabborberberganova»; the e-mail address
-     * suggests «Jabborberganova», which is used here until the client confirms.
+     * it). The name is a proper name and stays in Latin script in every language; the client
+     * confirmed the surname spelling «Jabborberganova» (15.12.2026).
      */
     director: {
       name: 'Jabborberganova Erkinoy Omonboy qizi',
